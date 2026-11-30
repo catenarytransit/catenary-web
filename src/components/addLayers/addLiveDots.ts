@@ -42,13 +42,18 @@ export function textColorOfMapLabels(darkMode: boolean) {
 }
 
 export function changeLiveDotsTheme(map: Map, darkMode: boolean) {
-	const layers = ['bus', 'other', 'tram', 'metro', 'intercityrail'];
+	const layers = ['bus', 'coach', 'other', 'tram', 'metro', 'intercityrail'];
 
 	const layerspercategory = {
 		bus: {
 			livedots: 'bus',
 			labeldots: 'labelbuses',
 			pointingshell: 'busespointingshell'
+		},
+		coach: {
+			livedots: 'coach',
+			labeldots: 'labelcoach',
+			pointingshell: 'coachpointingshell'
 		},
 		intercityrail: {
 			livedots: 'intercityrail',
@@ -135,6 +140,7 @@ export function changeLiveDotsTheme(map: Map, darkMode: boolean) {
 		}
 
 		const tlpc = trajectory_layerspercategory[category];
+		if (!tlpc) continue; // coach has no trajectory layers
 		if (map.getLayer(tlpc.livedots)) {
 			map.setPaintProperty(
 				tlpc.livedots,
@@ -256,6 +262,7 @@ const intercityrail_label_text_size = [
 
 const original_text_sizes = {
 	bus: bus_label_text_size,
+	coach: bus_label_text_size,
 	other: other_label_text_size,
 	tram: tram_label_text_size,
 	metro: metro_label_text_size,
@@ -277,7 +284,7 @@ export function setupLiveDotScaling() {
 		const map = get(map_pointer_store);
 		if (!map || !map.isStyleLoaded()) return;
 
-		const categories = ['bus', 'other', 'tram', 'metro', 'intercityrail'];
+		const categories = ['bus', 'coach', 'other', 'tram', 'metro', 'intercityrail'];
 
 		for (const category of categories) {
 			const layerId = layerspercategory_main[category]?.labeldots;
@@ -487,6 +494,95 @@ export async function makeCircleLayers(map: Map, darkMode: boolean, layerspercat
 			'text-halo-width': darkMode == true ? 2.4 : 1,
 			'text-halo-blur': 1,
 			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7.9, 0, 8, 0.8, 11, 0.9, 12, 1]
+		}
+	});
+
+	//COACH
+
+	map.addLayer({
+		id: layerspercategory.coach.livedots,
+		type: 'circle',
+		source: 'coach',
+		layout: { visibility: 'none' },
+		paint: {
+			'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 1.5, 9, 2.5, 13, 4, 16, 7],
+			'circle-color': ['get', 'color'],
+			'circle-stroke-color': '#3a3a3a',
+			'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.3, 9, 0.6, 13, 0.9],
+			'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0.4, 15, 0.8],
+			'circle-opacity': 0.8
+		},
+		minzoom: 6
+	});
+
+	map.addLayer({
+		id: layerspercategory.coach.pointing,
+		source: 'coach',
+		type: 'symbol',
+		filter: ['all', ['==', true, ['get', 'has_bearing']], ['!=', ['get', 'bearing'], 0]],
+		paint: {
+			'icon-color': ['get', 'contrastdarkmodebearing'],
+			'icon-opacity': 0.5
+		},
+		layout: {
+			visibility: 'none',
+			'icon-image': 'pointingcoloured',
+			'icon-allow-overlap': true,
+			'icon-ignore-placement': true,
+			'icon-rotate': ['get', 'bearing'],
+			'icon-rotation-alignment': 'map',
+			'icon-offset': busbearingoffset,
+			'icon-size': busbearingsize
+		},
+		minzoom: 8
+	});
+
+	map.addLayer({
+		id: layerspercategory.coach.pointingshell,
+		source: 'coach',
+		type: 'symbol',
+		filter: ['all', ['==', true, ['get', 'has_bearing']], ['!=', ['get', 'bearing'], 0]],
+		paint: {
+			'icon-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.15, 12, 0.3, 15, 0.5]
+		},
+		layout: {
+			visibility: 'none',
+			'icon-image': darkMode == true ? 'pointingshell' : 'pointingshelllight',
+			'icon-allow-overlap': true,
+			'icon-ignore-placement': true,
+			'icon-rotate': ['get', 'bearing'],
+			'icon-rotation-alignment': 'map',
+			'icon-offset': busbearingoffset,
+			'icon-size': busbearingsize
+		},
+		minzoom: 8
+	});
+
+	map.addLayer({
+		id: layerspercategory.coach.labeldots,
+		type: 'symbol',
+		source: 'coach',
+		layout: {
+			visibility: 'none',
+			'text-field': ['get', 'maptag'],
+			'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+			'text-radial-offset': 0.2,
+			'text-font': {
+				stops: [
+					[6, ['Arimo-Medium']],
+					[11, ['Arimo-SemiBold']]
+				]
+			},
+			'text-size': bus_label_text_size,
+			'text-ignore-placement': ['step', ['zoom'], false, 11, true]
+		},
+		minzoom: 10,
+		paint: {
+			'text-color': textColorOfMapLabels(darkMode),
+			'text-halo-color': darkMode == true ? '#1d1d1d' : '#ededed',
+			'text-halo-width': darkMode == true ? 2.4 : 1,
+			'text-halo-blur': 1,
+			'text-opacity': ['interpolate', ['linear'], ['zoom'], 9.9, 0, 10, 0.8, 11, 0.9, 12, 1]
 		}
 	});
 

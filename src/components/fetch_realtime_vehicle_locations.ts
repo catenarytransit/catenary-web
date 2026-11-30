@@ -8,6 +8,7 @@ import type {
 
 export interface RealtimeLayerSettings {
 	bus: { visible: boolean };
+	coach?: { visible: boolean };
 	intercityrail: { visible: boolean };
 	localrail: { visible: boolean };
 	other: { visible: boolean };
@@ -31,6 +32,10 @@ export function fetch_realtime_vehicle_locations(
 
 	if (layersettings.bus.visible && zoom >= bus_threshold) {
 		categories_to_request.push('bus');
+	}
+
+	if (layersettings.coach?.visible && zoom >= 6) {
+		categories_to_request.push('coach');
 	}
 
 	if (layersettings.intercityrail.visible && zoom >= 3) {

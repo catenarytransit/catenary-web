@@ -34,6 +34,11 @@
 	export let darkMode: boolean = true;
 
 	import { onMount } from 'svelte';
+	import {
+		departureRouteMode,
+		isMetroRouteType,
+		isTramRouteType
+	} from '$lib/features/departures/routeFilters';
 	import { fly } from 'svelte/transition';
 	import { writable, get } from 'svelte/store';
 	import { _, locale } from 'svelte-i18n';
@@ -219,16 +224,10 @@
 			return true;
 		}
 
-		if ([3, 11, 700].includes(route_type)) {
-			return nearby_departures_filter_local.bus;
-		}
-		if ([0, 1, 5, 7, 12, 900].includes(route_type)) {
-			return nearby_departures_filter_local.metro;
-		}
-		if ([2, 106, 107, 101, 100, 102, 103].includes(route_type)) {
-			return nearby_departures_filter_local.rail;
-		}
-		return nearby_departures_filter_local.other;
+		// Same grouping as the stop and station screens. The backend never sends
+		// coaches in the nearby list, but if one did it would follow the bus filter.
+		const mode = departureRouteMode(route_type);
+		return nearby_departures_filter_local[mode === 'coach' ? 'bus' : mode];
 	}
 
 	import {
@@ -343,8 +342,8 @@
 		if (sortMode === 'distance') {
 			for (const item of filtered_local) {
 				const routeType = item.data.route_type;
-				const isMetro = [1, 7, 12].includes(routeType);
-				const isTram = [0, 5, 900].includes(routeType);
+				const isMetro = isMetroRouteType(routeType);
+				const isTram = isTramRouteType(routeType);
 				if ((isMetro && item.sortDistance < 500) || (isTram && item.sortDistance < 400)) {
 					hoisted.push(item);
 				} else {

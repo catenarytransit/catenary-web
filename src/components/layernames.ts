@@ -9,6 +9,16 @@ export const layerspercategory = {
 		shapes: 'busshapes',
 		labelshapes: 'labelbusshapes'
 	},
+	coach: {
+		livedots: 'coach',
+		labeldots: 'labelcoach',
+		pointing: 'coachpointing',
+		pointingshell: 'coachpointingshell',
+		stops: 'coachstopscircle',
+		labelstops: 'coachstopslabel',
+		shapes: 'coachshapes',
+		labelshapes: 'labelcoachshapes'
+	},
 	intercityrail: {
 		livedots: 'intercityrail',
 		labeldots: 'labelintercityrail',

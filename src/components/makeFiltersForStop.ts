@@ -3,23 +3,26 @@ import { layerspercategory } from './layernames';
 import { map_pointer_store, stops_to_hide_store } from '../globalstores';
 import { get } from 'svelte/store';
 
-// Coach stops can share a parent with rail, metro or tram stations. Keep the
-// coach platform selectable even if another route type serves that station.
+// The busstops tile only contains stops served by bus (3) or trolleybus (11).
+// Hide those that are really rail, metro or tram stops.
 // Preserve the outer 'all' so refilter_stops() can append hidden-stop rules.
 export const default_bus_filter = [
 	'all',
 	[
-		'any',
-		['in', 200, ['get', 'route_types']],
-		['in', 200, ['get', 'children_route_types']],
-		[
-			'all',
-			['!', ['in', 1, ['get', 'route_types']]],
-			['!', ['in', 0, ['get', 'route_types']]],
-			['!', ['in', 2, ['get', 'route_types']]]
-		]
+		'all',
+		['!', ['in', 1, ['get', 'route_types']]],
+		['!', ['in', 0, ['get', 'route_types']]],
+		['!', ['in', 2, ['get', 'route_types']]]
 	]
 ];
+
+// The coachstops tile only contains stops served by coach (200). Coach stops can
+// share a parent with rail, metro or tram stations, so keep the coach platform
+// selectable even if another route type serves that station.
+export const default_coach_filter = ['all', ['any',
+	['in', 200, ['get', 'route_types']],
+	['in', 200, ['get', 'children_route_types']]
+]];
 
 export const default_metro_filter = [
 	'all',
@@ -31,7 +34,15 @@ export const default_metro_filter = [
 	],
 	['==', null, ['get', 'osm_station_id']],
 	['==', null, ['get', 'osm_platform_id']],
-	['any', ['in', 1, ['get', 'route_types']], ['in', 1, ['get', 'children_route_types']]],
+	[
+		'any',
+		['in', 1, ['get', 'route_types']],
+		['in', 1, ['get', 'children_route_types']],
+		['in', 7, ['get', 'route_types']],
+		['in', 7, ['get', 'children_route_types']],
+		['in', 12, ['get', 'route_types']],
+		['in', 12, ['get', 'children_route_types']]
+	],
 	['!', ['in', 2, ['get', 'children_route_types']]]
 ];
 
@@ -45,8 +56,25 @@ export const default_tram_filter = [
 	],
 	['==', null, ['get', 'osm_station_id']],
 	['==', null, ['get', 'osm_platform_id']],
-	['!', ['any', ['in', 1, ['get', 'route_types']], ['in', 1, ['get', 'children_route_types']]]],
-	['any', ['in', 0, ['get', 'route_types']], ['in', 0, ['get', 'children_route_types']]],
+	[
+		'!',
+		[
+			'any',
+			['in', 1, ['get', 'route_types']],
+			['in', 1, ['get', 'children_route_types']],
+			['in', 7, ['get', 'route_types']],
+			['in', 7, ['get', 'children_route_types']],
+			['in', 12, ['get', 'route_types']],
+			['in', 12, ['get', 'children_route_types']]
+		]
+	],
+	[
+		'any',
+		['in', 0, ['get', 'route_types']],
+		['in', 0, ['get', 'children_route_types']],
+		['in', 5, ['get', 'route_types']],
+		['in', 5, ['get', 'children_route_types']]
+	],
 	['!', ['in', 2, ['get', 'children_route_types']]]
 ];
 
@@ -89,6 +117,7 @@ export function refilter_stops() {
 	let map_pointer = get(map_pointer_store);
 	if (map_pointer) {
 		let new_bus_filter = structuredClone(default_bus_filter);
+		let new_coach_filter = structuredClone(default_coach_filter);
 		let new_metro_filter = structuredClone(default_metro_filter);
 		let new_tram_filter = structuredClone(default_tram_filter);
 		let new_rail_filter = structuredClone(default_interrail_filter);
@@ -100,6 +129,7 @@ export function refilter_stops() {
 			console.log('chateau', chateau, 'stops_to_hide_chateau', stops_to_hide_chateau);
 			let a = make_stops_filter_part_for_chateau(chateau, stops_to_hide_chateau);
 			new_bus_filter.push(a);
+			new_coach_filter.push(a);
 			new_metro_filter.push(a);
 			new_tram_filter.push(a);
 			new_rail_filter.push(a);
@@ -110,6 +140,11 @@ export function refilter_stops() {
 		if (layerspercategory.bus.stops) {
 			map_pointer.setFilter(layerspercategory.bus.stops, new_bus_filter);
 			map_pointer.setFilter(layerspercategory.bus.labelstops, new_bus_filter);
+		}
+
+		if (layerspercategory.coach.stops) {
+			map_pointer.setFilter(layerspercategory.coach.stops, new_coach_filter);
+			map_pointer.setFilter(layerspercategory.coach.labelstops, new_coach_filter);
 		}
 
 		if (layerspercategory.intercityrail.stops) {

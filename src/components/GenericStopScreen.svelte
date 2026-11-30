@@ -173,7 +173,7 @@ $: {
 	let visible_from_unix_time = initial_selected_unix_time;
 
 	// Filters
-	type Mode = 'rail' | 'rer' | 'transilien' | 'metro' | 'bus' | 'other';
+	type Mode = 'rail' | 'rer' | 'transilien' | 'metro' | 'bus' | 'coach' | 'other';
 	let active_tab: Mode = 'bus'; // default, will auto-correct
 	let available_modes: Mode[] = [];
 
@@ -183,7 +183,7 @@ $: {
 		shortName: string | null | undefined
 	): Mode {
 		// Use the same mode classification as the route filter row. In
-		// particular, extended GTFS coach routes (200-209) are bus services.
+		// particular, coach routes (200-209) are separate from local buses.
 		return departureRouteMode(route_type);
 	}
 
@@ -324,7 +324,7 @@ $: {
 		}
 
 		// Stable order
-		const order: Mode[] = ['rail', 'rer', 'transilien', 'metro', 'bus', 'other'];
+		const order: Mode[] = ['rail', 'rer', 'transilien', 'metro', 'bus', 'coach', 'other'];
 		available_modes = order.filter((m) => modes.has(m));
 
 		// Auto-select tab logic
@@ -1195,6 +1195,14 @@ $: {
 								>
 									<span aria-hidden="true" class="w-5 h-5 shrink-0 bg-current" style="mask: url('/icons/bus-right-fill-color.svg') center / contain no-repeat; -webkit-mask: url('/icons/bus-right-fill-color.svg') center / contain no-repeat;"></span>
 									{$_('headingBus')}
+								</button>
+							{:else if mode === 'coach'}
+								<button
+									class={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${active_tab === 'coach' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'}`}
+									on:click={() => (active_tab = 'coach')}
+								>
+									<span aria-hidden="true" class="w-5 h-5 shrink-0 bg-current" style="mask: url('/icons/bus-right-fill-color.svg') center / contain no-repeat; -webkit-mask: url('/icons/bus-right-fill-color.svg') center / contain no-repeat;"></span>
+									{$_('headingCoach')}
 								</button>
 							{:else if mode === 'other'}
 								<button

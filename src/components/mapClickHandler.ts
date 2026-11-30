@@ -106,7 +106,7 @@ export function setup_click_handler(
 				(feature.properties?.name || feature.properties?.name_en).trim()
 			);
 			const gtfsStop = selectedFeatures.find((feature: any) =>
-				['busstops', 'railstops', 'otherstops', 'stops_context'].includes(feature.source) &&
+				['busstops', 'coachstops', 'railstops', 'otherstops', 'stops_context'].includes(feature.source) &&
 				typeof (feature.properties?.displayname || feature.properties?.label || feature.properties?.name) === 'string' &&
 				(feature.properties?.displayname || feature.properties?.label || feature.properties?.name).trim() &&
 				feature.geometry?.type === 'Point' &&
@@ -169,6 +169,7 @@ export function setup_click_handler(
 			const selected_vehicles_raw = selectedFeatures.filter(
 				(x: Record<string, any>) =>
 					x.source === 'buses' ||
+					x.source === 'coach' ||
 					x.source === 'localrail' ||
 					x.source === 'intercityrail' ||
 					x.source === 'other' ||
@@ -217,6 +218,7 @@ export function setup_click_handler(
 			const selected_routes_raw = selectedFeatures.filter(
 				(x: any) =>
 					x.source === 'busshapes' ||
+					x.source === 'coachshapes' ||
 					x.source === 'localcityrailshapes' ||
 					x.source === 'intercityrailshapes' ||
 					x.source == 'othershapes' ||
@@ -259,7 +261,11 @@ export function setup_click_handler(
 			// console.log('selected shapes', selected_routes_raw);
 
 			const selected_stops_raw = selectedFeatures.filter(
-				(x: any) => x.source === 'busstops' || x.source === 'railstops' || x.source === 'otherstops'
+				(x: any) =>
+					x.source === 'busstops' ||
+					x.source === 'coachstops' ||
+					x.source === 'railstops' ||
+					x.source === 'otherstops'
 			);
 
 			const context_stop_raw = selectedFeatures.filter((x: any) => x.source === 'stops_context');

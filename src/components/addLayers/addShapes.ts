@@ -35,13 +35,11 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 					[
 						'any',
 						['==', 'autobús~interurbano~de~cataluña', ['get', 'chateau']],
-						['==', 'flixbus~europe', ['get', 'chateau']],
 						['==', 'f-ahverkehrsverbund~schleswig~holstein~nah', ['get', 'chateau']]
 					],
 					['==', true, ['get', 'stop_to_stop_generated']]
 				]
 			],
-			['!=', ['get', 'onestop_feed_id'], 'f-u0-blablacar']
 		],
 		paint: {
 			'line-color': ['concat', '#', ['get', 'color']],
@@ -85,14 +83,11 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 					[
 						'any',
 						['==', 'autobús~interurbano~de~cataluña', ['get', 'chateau']],
-						['==', 'flixbus~europe', ['get', 'chateau']],
 						['==', 'f-ahverkehrsverbund~schleswig~holstein~nah', ['get', 'chateau']]
 					],
 					['==', true, ['get', 'stop_to_stop_generated']]
 				]
 			],
-			//   ['!=', ['get', 'onestop_feed_id'], 'f-9-flixbus'],
-			['!=', ['get', 'onestop_feed_id'], 'f-u0-blablacar']
 		],
 		layout: {
 			'symbol-placement': 'line',
@@ -129,6 +124,58 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 11
 	});
 
+	//COACH
+
+	map.addLayer({
+		id: layerspercategory.coach.shapes,
+		type: 'line',
+		source: 'coachshapes',
+		'source-layer': 'data',
+		paint: {
+			'line-color': ['concat', '#', ['get', 'color']],
+			'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 8, 1, 12, 1.5, 15, 2],
+			'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 8, 0.5, 12, 0.7]
+		},
+		layout: {
+			visibility: 'none'
+		},
+		minzoom: 5
+	});
+
+	map.addLayer({
+		id: layerspercategory.coach.labelshapes,
+		type: 'symbol',
+		source: 'coachshapes',
+		'source-layer': 'data',
+		layout: {
+			'symbol-placement': 'line',
+			'text-field': urlParams.get('debug')
+				? [
+					'concat',
+					['get', 'onestop_feed_id'],
+					'|',
+					['get', 'shape_id'],
+					'|',
+					['coalesce', ['get', 'route_label']]
+				]
+				: ['coalesce', ['get', 'route_label']],
+			'text-font': ['literal', ['Arimo-Regular']],
+			'text-size': ['interpolate', ['linear'], ['zoom'], 7, 6, 11, 8, 13, 10],
+			'text-ignore-placement': false,
+			'text-allow-overlap': false,
+			'text-pitch-alignment': 'viewport',
+			'symbol-spacing': ['step', ['zoom'], 200, 12, 100, 15, 120, 20, 150],
+			visibility: 'none'
+		},
+		paint: {
+			'text-color': ['concat', '#', ['get', 'text_color']],
+			'text-halo-color': ['concat', '#', ['get', 'color']],
+			'text-halo-width': 2,
+			'text-halo-blur': 0
+		},
+		minzoom: 7
+	});
+
 	//OTHER SHAPES
 	map.addLayer({
 		id: layerspercategory.other.shapes,
@@ -145,7 +192,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 					['==', true, ['get', 'stop_to_stop_generated']]
 				]
 			],
-			['any', ['==', 6, ['get', 'route_type']], ['==', 7, ['get', 'route_type']]]
+			['!=', 4, ['get', 'route_type']]
 		],
 		paint: {
 			'line-color': ['concat', '#', ['get', 'color']],
@@ -164,12 +211,6 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		'source-layer': 'data',
 		filter: [
 			'all',
-			[
-				'any',
-				['==', 4, ['get', 'route_type']],
-				['==', 6, ['get', 'route_type']],
-				['==', 7, ['get', 'route_type']]
-			],
 			[
 				'!',
 				[
@@ -284,7 +325,12 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		'source-layer': 'data',
 		filter: [
 			'all',
-			['any', ['==', 1, ['get', 'route_type']], ['==', 12, ['get', 'route_type']]],
+			[
+				'any',
+				['==', 1, ['get', 'route_type']],
+				['==', 7, ['get', 'route_type']],
+				['==', 12, ['get', 'route_type']]
+			],
 			[
 				'!',
 				['all', ['==', 'nyct', ['get', 'chateau']], ['==', true, ['get', 'stop_to_stop_generated']]]
@@ -320,7 +366,12 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		type: 'symbol',
 		source: 'localcityrailshapes',
 		'source-layer': 'data',
-		filter: ['all', ['any', ['==', 1, ['get', 'route_type']], ['==', 12, ['get', 'route_type']]],
+		filter: ['all', [
+				'any',
+				['==', 1, ['get', 'route_type']],
+				['==', 7, ['get', 'route_type']],
+				['==', 12, ['get', 'route_type']]
+			],
 			[
 				'!',
 				['all', ['==', 'nyct', ['get', 'chateau']], ['==', true, ['get', 'stop_to_stop_generated']]]

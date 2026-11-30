@@ -13,6 +13,7 @@
 		map_pointer_store
 	} from '../globalstores';
 	import { get } from 'svelte/store';
+	import { defaultRoutesMinZoom } from '$lib/features/map/controller/layerSettings';
 	import { onDestroy } from 'svelte';
 
 	export let layersettingsBox: boolean;
@@ -159,12 +160,12 @@
 							class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
 						>
 							{layersettings[selectedSettingsTab]?.routesMinZoom ??
-								(selectedSettingsTab === 'bus' ? 11 : selectedSettingsTab === 'localrail' ? 5 : 3)}
+								defaultRoutesMinZoom(selectedSettingsTab)}
 						</span>
 						<button
 							on:click={() => {
 								const defaultVal =
-									selectedSettingsTab === 'bus' ? 11 : selectedSettingsTab === 'localrail' ? 5 : 3;
+									defaultRoutesMinZoom(selectedSettingsTab);
 								layersettings[selectedSettingsTab].routesMinZoom = defaultVal;
 								runSettingsAdapt();
 							}}
@@ -196,7 +197,7 @@
 						max="16"
 						step="0.5"
 						value={layersettings[selectedSettingsTab]?.routesMinZoom ??
-							(selectedSettingsTab === 'bus' ? 11 : selectedSettingsTab === 'localrail' ? 5 : 3)}
+							defaultRoutesMinZoom(selectedSettingsTab)}
 						on:input={(e) => {
 							layersettings[selectedSettingsTab].routesMinZoom = parseFloat(e.currentTarget.value);
 							runSettingsAdapt();
@@ -205,19 +206,11 @@
 					/>
 					<div
 						class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-0.5 h-3.5 bg-gray-400 dark:bg-gray-500 z-0 pointer-events-none rounded-full"
-						style="left: {(((selectedSettingsTab === 'bus'
-							? 11
-							: selectedSettingsTab === 'localrail'
-								? 5
-								: 3) -
+						style="left: {((defaultRoutesMinZoom(selectedSettingsTab) -
 							(selectedSettingsTab === 'bus' ? 6 : 3)) /
 							(16 - (selectedSettingsTab === 'bus' ? 6 : 3))) *
 							100}%;"
-						title="Default: {selectedSettingsTab === 'bus'
-							? 11
-							: selectedSettingsTab === 'localrail'
-								? 5
-								: 3}"
+						title="Default: {defaultRoutesMinZoom(selectedSettingsTab)}"
 					></div>
 				</div>
 				<div
@@ -297,6 +290,14 @@
 					selectedSettingsTab = 'bus';
 				}}
 				cssclass={`${selectedSettingsTab === 'bus' ? enabledlayerstyle : disabledlayerstyle} w-1/2 py-1 px-1`}
+			/>
+
+			<Layerselectionbox
+				text={$_('headingCoach')}
+				changesetting={() => {
+					selectedSettingsTab = 'coach';
+				}}
+				cssclass={`${selectedSettingsTab === 'coach' ? enabledlayerstyle : disabledlayerstyle} w-1/2 py-1 px-1`}
 			/>
 
 			<Layerselectionbox
@@ -442,7 +443,7 @@
 			</div>
 		{/if}
 
-		{#if ['other', 'bus', 'intercityrail', 'localrail'].includes(selectedSettingsTab)}
+		{#if ['other', 'bus', 'coach', 'intercityrail', 'localrail'].includes(selectedSettingsTab)}
 			<div class="grid grid-cols-3 gap-x-3 items-start justify-items-center">
 				<div class="flex flex-col items-center gap-y-1.5 w-full">
 					<Layerbutton
