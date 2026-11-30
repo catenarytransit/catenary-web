@@ -5,6 +5,24 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 
 	//BUS
 
+	// COACH SHAPES: added before bus so they draw underneath it. They are more prominent than
+	// bus when zoomed out, and converge to bus's width and opacity by zoom 14.
+	map.addLayer({
+		id: layerspercategory.coach.shapes,
+		type: 'line',
+		source: 'coachshapes',
+		'source-layer': 'data',
+		paint: {
+			'line-color': ['concat', '#', ['get', 'color']],
+			'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 8, 0.9, 12, 1, 14, 1.2, 15, 1.5],
+			'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 8, 0.5, 11, 0.5, 14, 0.5]
+		},
+		layout: {
+			visibility: 'none'
+		},
+		minzoom: 5
+	});
+
 	map.addLayer({
 		id: layerspercategory.bus.shapes,
 		type: 'line',
@@ -125,22 +143,6 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 	});
 
 	//COACH
-
-	map.addLayer({
-		id: layerspercategory.coach.shapes,
-		type: 'line',
-		source: 'coachshapes',
-		'source-layer': 'data',
-		paint: {
-			'line-color': ['concat', '#', ['get', 'color']],
-			'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.6, 8, 1, 12, 1.5, 15, 2],
-			'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 8, 0.5, 12, 0.7]
-		},
-		layout: {
-			visibility: 'none'
-		},
-		minzoom: 5
-	});
 
 	map.addLayer({
 		id: layerspercategory.coach.labelshapes,

@@ -16,10 +16,12 @@ function stubLocalStorage(value: string | null) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('coach layer settings', () => {
-	it('is off by default and has its own settings key', () => {
+	it('shows vehicles and stops but not routes by default, under its own settings key', () => {
 		const settings = createDefaultLayerSettings();
-		// every part of the layer is hidden, not just the live vehicles
-		for (const part of ['visible', 'shapes', 'labelshapes', 'stops', 'stoplabels']) {
+		for (const part of ['visible', 'stops', 'stoplabels']) {
+			expect(settings.coach[part], part).toBe(true);
+		}
+		for (const part of ['shapes', 'labelshapes']) {
 			expect(settings.coach[part], part).toBe(false);
 		}
 		expect(settings.coach.routesMinZoom).toBe(defaultRoutesMinZoom('coach'));
@@ -32,7 +34,7 @@ describe('coach layer settings', () => {
 		stubLocalStorage(JSON.stringify(saved));
 
 		const loaded = loadLayerSettings();
-		expect(loaded.coach.visible).toBe(false);
+		expect(loaded.coach.visible).toBe(true);
 		expect(loaded.coach.shapes).toBe(false);
 		// the user's existing choices are kept
 		expect(loaded.bus.visible).toBe(false);

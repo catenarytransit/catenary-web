@@ -52,14 +52,14 @@ export function createDefaultLayerSettings(): LayerSettings {
 				delay: true
 			}
 		},
-		// Coach is off until the user opts in. `visible` only controls live vehicles;
-		// shapes, stops and their labels have their own switches.
+		// Coach vehicles and stops are on; routes (shapes and their labels) are off until
+		// the user opts in. `visible` only controls live vehicles.
 		coach: {
-			visible: false,
+			visible: true,
 			labelshapes: false,
-			stops: false,
+			stops: true,
 			shapes: false,
-			stoplabels: false,
+			stoplabels: true,
 			showRoutesLabels: true,
 			showStopNames: true,
 			routesMinZoom: 6,
