@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Raitiovaunu",
   "headingIntercityRail": "Kaukojunat",
   "headingBus": "Bussi",
+  "headingCoach": "Kaukoliikenteen bussi",
   "headingOther": "Muu",
   "headingMisc": "Lisää",
   "routes": "Reitit",

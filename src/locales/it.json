@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Tram",
   "headingIntercityRail": "Ferrovia",
   "headingBus": "Autobus",
+  "headingCoach": "Pullman",
   "headingOther": "Altro",
   "headingMisc": "Altro",
   "routes": "Percorsi",

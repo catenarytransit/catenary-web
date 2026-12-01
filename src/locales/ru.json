@@ -21,6 +21,7 @@
   "headingLocalRail": "Метро/Трамвай",
   "headingIntercityRail": "Железная дорога",
   "headingBus": "Автобус",
+  "headingCoach": "Междугородный автобус",
   "headingOther": "Другое",
   "headingMisc": "Еще",
   "routes": "Маршруты",

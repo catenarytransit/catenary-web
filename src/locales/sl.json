@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Tramvaj",
   "headingIntercityRail": "Železnica",
   "headingBus": "Avtobus",
+  "headingCoach": "Medkrajevni avtobus",
   "headingOther": "Drugo",
   "headingMisc": "Več",
   "routes": "Poti",

@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Tram",
   "headingIntercityRail": "Spoor",
   "headingBus": "Bus",
+  "headingCoach": "Touringcar",
   "headingOther": "Overig",
   "headingMisc": "Meer",
   "routes": "Routes",

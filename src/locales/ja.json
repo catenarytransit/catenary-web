@@ -21,6 +21,7 @@
   "headingLocalRail": "地下鉄/トラム",
   "headingIntercityRail": "鉄道",
   "headingBus": "バス",
+  "headingCoach": "長距離バス",
   "headingOther": "その他",
   "headingMisc": "その他",
   "routes": "ルート",

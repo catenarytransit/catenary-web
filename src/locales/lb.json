@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Tram",
   "headingIntercityRail": "Zuch",
   "headingBus": "Bus",
+  "headingCoach": "Reesbus",
   "headingOther": "Aner",
   "headingMisc": "Méi",
   "routes": "Strecken",
