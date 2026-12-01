@@ -2,6 +2,7 @@
 	import {
 		BlockStack,
 		WeatherAlertStack,
+		EvacuationStack,
 		TripPlannerStack,
 		MapSelectionScreen,
 		OsmItemStack,
@@ -15,6 +16,7 @@
 		VehicleSelectedStack,
 		type StackInterface
 	} from '$components/stackenum';
+	import EvacuationPanel from './EvacuationPanel.svelte';
 	import WeatherAlertPanel from './WeatherAlertPanel.svelte';
 	import HomeButton from '$components/SidebarParts/home_button.svelte';
 	import TripPlanner from '$components/TripPlanner.svelte';
@@ -36,6 +38,10 @@
 {/if}
 
 {#if latest_item_on_stack != null}
+	{#if latest_item_on_stack.data instanceof EvacuationStack}
+		<HomeButton />
+		<EvacuationPanel details={latest_item_on_stack.data.details} />
+	{/if}
 	{#if latest_item_on_stack.data instanceof WeatherAlertStack}
 		<HomeButton />
 		{#key latest_item_on_stack.data.url}
