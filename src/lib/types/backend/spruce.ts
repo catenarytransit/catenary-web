@@ -7,7 +7,7 @@ import type {
 import { isRecord } from './common';
 
 
-export type RealtimeCategory = 'bus' | 'rail' | 'metro' | 'other';
+export type RealtimeCategory = 'bus' | 'coach' | 'rail' | 'metro' | 'other';
 export type TrajectoryMode =
 	| 'bus'
 	| 'trolleybus'

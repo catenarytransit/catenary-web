@@ -57,7 +57,8 @@ export function applyVehicleFilters(categoryvalues: Record<string, any>) {
 		const routeTypeFilter = [
 			'any',
 			['==', ['get', 'route_type'], 1],
-			['==', ['get', 'route_type'], 7]
+			['==', ['get', 'route_type'], 7],
+			['==', ['get', 'route_type'], 12]
 		];
 		pointerfilter.push(routeTypeFilter);
 		vehicle_filter.push(routeTypeFilter);

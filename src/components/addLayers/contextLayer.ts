@@ -439,7 +439,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			//'circle-emissive-strength': 1,
 			'circle-opacity': 0.8
 		},
-		filter: ['all', ['any', ['==', ['get', 'route_type'], 3]]],
+		filter: ['all', ['any', ['==', ['get', 'route_type'], 3], ['==', ['get', 'route_type'], 200]]],
 		minzoom: 5
 	});*/
 
@@ -458,7 +458,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'icon-ignore-placement': true,
 			'icon-offset': [0, 0]
 		},
-		filter: ['all', ['any', ['==', ['get', 'route_type'], 3]]],
+		filter: ['all', ['any', ['==', ['get', 'route_type'], 3], ['==', ['get', 'route_type'], 200]]],
 		minzoom: 5
 	});
 
@@ -483,9 +483,9 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'text-halo-color': ['get', 'color'],
 			'text-halo-width': 4,
 			'text-halo-blur': 0.6,
-			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7.9, 0.4, 8, 0.9, 11, 0.95, 12, 1]
+			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.9, 11, 0.95, 12, 1]
 		},
-		filter: ['all', ['any', ['==', ['get', 'route_type'], 3]]]
+		filter: ['all', ['any', ['==', ['get', 'route_type'], 3], ['==', ['get', 'route_type'], 200]]]
 	});
 
 	map.addLayer({
@@ -528,7 +528,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'text-halo-color': ['get', 'color'],
 			'text-halo-width': 4,
 			'text-halo-blur': 0.6,
-			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7.9, 0.4, 8, 0.9, 11, 0.95, 12, 1]
+			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.9, 11, 0.95, 12, 1]
 		},
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 1]]]
 	});
@@ -574,7 +574,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'text-halo-color': ['get', 'color'],
 			'text-halo-width': 4,
 			'text-halo-blur': 0.6,
-			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7.9, 0.4, 8, 0.9, 11, 0.95, 12, 1]
+			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.9, 11, 0.95, 12, 1]
 		},
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 0]]]
 	});
@@ -620,7 +620,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'text-halo-color': ['get', 'color'],
 			'text-halo-width': 4,
 			'text-halo-blur': 0.6,
-			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7.9, 0.4, 8, 0.9, 11, 0.95, 12, 1]
+			'text-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.9, 11, 0.95, 12, 1]
 		},
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 2]]]
 	});

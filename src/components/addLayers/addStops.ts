@@ -3,6 +3,7 @@ import { layerspercategory } from '../layernames';
 import {
 	default_interrail_filter,
 	default_bus_filter,
+	default_coach_filter,
 	default_metro_filter,
 	default_tram_filter,
 	default_osm_interrail_filter
@@ -117,6 +118,23 @@ export function changeStopsTheme(map: Map, darkMode: boolean) {
 	);
 	map.setPaintProperty(
 		layerspercategory.bus.labelstops,
+		'text-halo-color',
+		darkMode ? '#0f172a' : '#ffffff'
+	);
+
+	// Coach stops
+	map.setPaintProperty(
+		layerspercategory.coach.stops,
+		'circle-stroke-color',
+		bus_stop_stop_color(darkMode)
+	);
+	map.setPaintProperty(
+		layerspercategory.coach.labelstops,
+		'text-color',
+		darkMode ? '#eee6fe' : '#2a2a2a'
+	);
+	map.setPaintProperty(
+		layerspercategory.coach.labelstops,
 		'text-halo-color',
 		darkMode ? '#0f172a' : '#ffffff'
 	);
@@ -316,6 +334,48 @@ export function addStopsLayers(map: Map, darkMode: boolean) {
 			//'text-emissive-strength': 1
 		},
 		minzoom: 15.5
+	});
+
+	//COACH
+
+	map.addLayer({
+		id: layerspercategory.coach.stops,
+		type: 'circle',
+		source: 'coachstops',
+		'source-layer': 'data',
+		layout: { visibility: 'none' },
+		paint: {
+			'circle-color': getCircleInside(darkMode),
+			'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.2, 10, 2.5, 13, 4],
+			'circle-stroke-color': bus_stop_stop_color(darkMode),
+			'circle-stroke-width': ['step', ['zoom'], 1, 12, 1.4],
+			'circle-stroke-opacity': ['step', ['zoom'], 0.6, 13, 0.8],
+			'circle-opacity': 0.8
+		},
+		minzoom: 8,
+		filter: default_coach_filter
+	});
+
+	map.addLayer({
+		id: layerspercategory.coach.labelstops,
+		type: 'symbol',
+		source: 'coachstops',
+		'source-layer': 'data',
+		filter: default_coach_filter,
+		layout: {
+			visibility: 'none',
+			'text-field': ['get', 'displayname'],
+			'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+			'text-size': ['interpolate', ['linear'], ['zoom'], 9, 7, 13, 9, 16, 11],
+			'text-radial-offset': 0.5,
+			'text-font': ['Arimo-Medium']
+		},
+		paint: {
+			'text-color': darkMode ? '#eee6fe' : '#2a2a2a',
+			'text-halo-color': darkMode ? '#0f172a' : '#ffffff',
+			'text-halo-width': 0.6
+		},
+		minzoom: 11
 	});
 
 	//LOCAL RAIL

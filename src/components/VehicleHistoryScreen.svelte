@@ -298,7 +298,7 @@
 				}]
 			});
 
-			if (trip_id && [0, 1, 2, 3].includes(route_type)) {
+			if (trip_id && [0, 1, 2, 3, 200].includes(route_type)) {
 				additional_filter_for_vehicles_store.set([
 					'all',
 					[

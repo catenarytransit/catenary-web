@@ -14,6 +14,22 @@ export const LAYER_SETTINGS_STORAGE_KEY = 'layersettingsv9';
 
 export type LayerSettings = Record<string, any>;
 
+/** Zoom at which route shapes start to appear for a layer, unless the user changes it. */
+export function defaultRoutesMinZoom(category: string): number {
+	switch (category) {
+		case 'bus':
+			return 11;
+		case 'coach':
+			return 6;
+		case 'metro':
+		case 'tram':
+		case 'localrail':
+			return 5;
+		default:
+			return 3;
+	}
+}
+
 export function createDefaultLayerSettings(): LayerSettings {
 	return {
 		bus: {
@@ -25,6 +41,28 @@ export function createDefaultLayerSettings(): LayerSettings {
 			showRoutesLabels: true,
 			showStopNames: true,
 			routesMinZoom: 11,
+			label: {
+				route: true,
+				trip: false,
+				vehicle: false,
+				headsign: false,
+				direction: false,
+				speed: false,
+				occupancy: true,
+				delay: true
+			}
+		},
+		// Coach is off until the user opts in: live vehicles, routes (shapes and their labels)
+		// and stops (and their labels). `visible` only controls live vehicles.
+		coach: {
+			visible: false,
+			labelshapes: false,
+			stops: false,
+			shapes: false,
+			stoplabels: false,
+			showRoutesLabels: true,
+			showStopNames: true,
+			routesMinZoom: 6,
 			label: {
 				route: true,
 				trip: false,
@@ -114,15 +152,17 @@ export function createDefaultLayerSettings(): LayerSettings {
 }
 
 function migrateLayerSettings(settings: LayerSettings): LayerSettings {
-	for (const category of ['bus', 'localrail', 'intercityrail', 'other']) {
+	// Settings saved before the coach layer existed have no coach entry.
+	settings.coach ??= createDefaultLayerSettings().coach;
+
+	for (const category of ['bus', 'coach', 'localrail', 'intercityrail', 'other']) {
 		if (!settings[category]) {
 			continue;
 		}
 
 		settings[category].showRoutesLabels ??= true;
 		settings[category].showStopNames ??= true;
-		settings[category].routesMinZoom ??=
-			category === 'bus' ? 11 : category === 'localrail' ? 5 : 3;
+		settings[category].routesMinZoom ??= defaultRoutesMinZoom(category);
 
 		if (category === 'bus' && settings[category].routesMinZoom < 6) {
 			settings[category].routesMinZoom = 6;
@@ -180,13 +220,7 @@ function applyCategorySettings(
 	setVisibility(map, categoryLayers.osmstops, settings.stops);
 	setVisibility(map, categoryLayers.osmlabelstops, settings.stoplabels);
 
-	const minZoom =
-		settings.routesMinZoom ??
-		(category === 'bus'
-			? 11
-			: category === 'metro' || category === 'tram' || category === 'localrail'
-				? 5
-				: 3);
+	const minZoom = settings.routesMinZoom ?? defaultRoutesMinZoom(category);
 
 	for (const layerId of [categoryLayers.shapes, categoryLayers.labelshapes]) {
 		if (layerId && map.getLayer(layerId)) {

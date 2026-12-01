@@ -14,15 +14,25 @@ export interface DepartureRouteFilter {
 	route: DepartureRoute;
 }
 
-export type DepartureRouteMode = 'bus' | 'metro' | 'rail' | 'other';
+export type DepartureRouteMode = 'bus' | 'coach' | 'metro' | 'rail' | 'other';
 
+// Metro, funicular and monorail. Matches the backend's is_metro_route_type.
+export function isMetroRouteType(routeType: number): boolean {
+	return [1, 7, 12].includes(routeType);
+}
+
+// Tram, cable tram (and extended 900). Matches the backend's is_tram_route_type.
+export function isTramRouteType(routeType: number): boolean {
+	return [0, 5, 900].includes(routeType);
+}
+
+// The backend stores normalised route types (see MapLayerCategory), so the extended
+// ranges below only matter for data that bypasses ingest, such as Android's mode groups.
+// Coaches (200-209) get their own mode, separate from local buses.
 export function departureRouteMode(routeType: number): DepartureRouteMode {
-	if (
-		[3, 11, 800].includes(routeType) ||
-		(routeType >= 200 && routeType <= 209) ||
-		(routeType >= 700 && routeType <= 799)
-	) return 'bus';
-	if ([0, 1, 5, 7, 12, 900].includes(routeType)) return 'metro';
+	if (routeType >= 200 && routeType <= 209) return 'coach';
+	if ([3, 11, 800].includes(routeType) || (routeType >= 700 && routeType <= 799)) return 'bus';
+	if (isMetroRouteType(routeType) || isTramRouteType(routeType)) return 'metro';
 	if ([2, 106, 107, 101, 100, 102, 103].includes(routeType)) return 'rail';
 	return 'other';
 }

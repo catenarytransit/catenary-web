@@ -51,6 +51,7 @@ export const realtime_vehicle_locations_store: Writable<
 	Record<RealtimeCategory, Record<string, Record<string, AspenisedVehiclePositionOutput>>>
 > = writable({
 	bus: {},
+	coach: {},
 	rail: {},
 	metro: {},
 	other: {}
@@ -61,6 +62,7 @@ export const realtime_vehicle_locations_storev2: Writable<
 	Record<RealtimeCategory, Record<string, TileVehicleGrid>>
 > = writable({
 	bus: {},
+	coach: {},
 	rail: {},
 	metro: {},
 	other: {}

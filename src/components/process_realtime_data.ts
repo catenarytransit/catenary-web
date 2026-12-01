@@ -34,6 +34,8 @@ function category_name_to_source_name(category: string): string {
 	switch (category) {
 		case 'bus':
 			return 'buses';
+		case 'coach':
+			return 'coach';
 		case 'rail':
 			return 'intercityrail';
 		case 'metro':

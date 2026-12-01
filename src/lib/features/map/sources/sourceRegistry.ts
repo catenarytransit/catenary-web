@@ -6,6 +6,8 @@ const VECTOR_SOURCES = [
 	{ id: 'othershapes', url: 'https://birch3.catenarymaps.org/shapes_ferry' },
 	{ id: 'busshapes', url: 'https://birch4.catenarymaps.org/shapes_bus' },
 	{ id: 'busstops', url: 'https://birch6.catenarymaps.org/busstops' },
+	{ id: 'coachshapes', url: 'https://birch4.catenarymaps.org/shapes_coach' },
+	{ id: 'coachstops', url: 'https://birch6.catenarymaps.org/coachstops' },
 	{ id: 'stationfeatures', url: 'https://birch7.catenarymaps.org/station_features' },
 	{ id: 'railstops', url: 'https://birch5.catenarymaps.org/unmatched_railstops' },
 	{ id: 'otherstops', url: 'https://birch8.catenarymaps.org/otherstops' },
@@ -13,7 +15,7 @@ const VECTOR_SOURCES = [
 	{ id: 'osmstationsranked', url: 'https://birch.catenarymaps.org/osm_stations_ranked' }
 ] as const;
 
-const REALTIME_SOURCES = ['buses', 'localrail', 'intercityrail', 'other'] as const;
+const REALTIME_SOURCES = ['buses', 'coach', 'localrail', 'intercityrail', 'other'] as const;
 const TRAJECTORY_SOURCES = [
 	'trajectory_buses',
 	'trajectory_localrail',
