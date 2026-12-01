@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Elétrico",
   "headingIntercityRail": "Ferrovia",
   "headingBus": "Autocarro",
+  "headingCoach": "Autocarro de longo curso",
   "headingOther": "Outro",
   "headingMisc": "Mais",
   "routes": "Linhas",

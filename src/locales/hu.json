@@ -21,6 +21,7 @@
   "headingLocalRail": "Metró/Villamos",
   "headingIntercityRail": "Vasút",
   "headingBus": "Busz",
+  "headingCoach": "Távolsági autóbusz",
   "headingOther": "Egyéb",
   "headingMisc": "Továbbiak",
   "routes": "Útvonalak",

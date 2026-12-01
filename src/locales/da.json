@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Sporvogn",
   "headingIntercityRail": "Jernbane",
   "headingBus": "Bus",
+  "headingCoach": "Fjernbus",
   "headingOther": "Andet",
   "headingMisc": "Mere",
   "routes": "Ruter",

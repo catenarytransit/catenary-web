@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Tramvajus",
   "headingIntercityRail": "Geležinkelis",
   "headingBus": "Autobusas",
+  "headingCoach": "Tolimojo susisiekimo autobusas",
   "headingOther": "Kita",
   "headingMisc": "Daugiau",
   "routes": "Maršrutai",

@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Spårvagn",
   "headingIntercityRail": "Tåg",
   "headingBus": "Buss",
+  "headingCoach": "Långfärdsbuss",
   "headingOther": "Övrigt",
   "headingMisc": "Mer",
   "routes": "Linjer",

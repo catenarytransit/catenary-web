@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Tram",
   "headingIntercityRail": "Rail",
   "headingBus": "Bus",
+  "headingCoach": "Autocar",
   "headingOther": "Autres",
   "headingMisc": "Plus",
   "routes": "Itinéraires",

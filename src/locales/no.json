@@ -21,6 +21,7 @@
   "headingLocalRail": "T-bane/Bybane",
   "headingIntercityRail": "Tog",
   "headingBus": "Buss",
+  "headingCoach": "Ekspressbuss",
   "headingOther": "Annet",
   "headingMisc": "Mer",
   "routes": "Ruter",

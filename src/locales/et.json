@@ -21,6 +21,7 @@
   "headingLocalRail": "Metroo/Tramm",
   "headingIntercityRail": "Raudtee",
   "headingBus": "Buss",
+  "headingCoach": "Kaugliinibuss",
   "headingOther": "Muu",
   "headingMisc": "Rohkem",
   "routes": "Liinid",

@@ -21,6 +21,7 @@
   "headingLocalRail": "Metro/Tramvajs",
   "headingIntercityRail": "Dzelzceļš",
   "headingBus": "Autobuss",
+  "headingCoach": "Tālsatiksmes autobuss",
   "headingOther": "Cits",
   "headingMisc": "Vairāk",
   "routes": "Maršruti",
