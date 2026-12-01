@@ -1,3 +1,4 @@
+import type { EvacuationDetails } from '$lib/features/map/layers/evacuationDetails';
 import type { JourneyTripSegment } from '$lib/features/directions/journeyTripInfo';
 export class StackInterface {
 	public data:
@@ -13,7 +14,8 @@ export class StackInterface {
 		| VehicleHistoryStack
 		| OsmItemStack
 		| OsmStationStack
-		| WeatherAlertStack;
+		| WeatherAlertStack
+		| EvacuationStack;
 
 	constructor(
 		data:
@@ -29,7 +31,8 @@ export class StackInterface {
 			| VehicleHistoryStack
 			| OsmItemStack
 			| OsmStationStack
-			| WeatherAlertStack,
+			| WeatherAlertStack
+			| EvacuationStack,
 		// Preserve the camera for selections made directly on the map or its chooser.
 		public openedFromMap = false
 	) {
@@ -525,4 +528,8 @@ export function clearNearbyDeparturesUrl(): void {
 
 export class WeatherAlertStack {
 	constructor(public url: string, public title: string) {}
+}
+
+export class EvacuationStack {
+	constructor(public details: EvacuationDetails) {}
 }

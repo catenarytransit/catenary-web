@@ -306,11 +306,10 @@ export function makeFireMap(map: maplibregl.Map, chateaus_in_frame: Writable<str
 		}
 	});
 
-	/*
 	map.addSource('fire_evac_manual', {
 		type: 'geojson',
 		data: fire_evac_manual
-	})*/
+	});
 
 	make_fire_names(map);
 
@@ -592,10 +591,28 @@ export function makeFireMap(map: maplibregl.Map, chateaus_in_frame: Writable<str
 		minzoom: 6
 	});
 
+	// The combined statewide feed has its own schema and previously only had a fill.
+	map.addLayer({
+		source: 'ca_evacuations_fire_evac',
+		id: 'ca_evacuations_fire_evac_txt',
+		type: 'symbol',
+		filter: ['all', ['has', 'zone_status'], ['!=', ['get', 'zone_status'], null], ['!=', ['get', 'zone_status'], '']],
+		paint: {
+			'text-color': darkMode ? '#ccaaaa' : '#cc0000'
+		},
+		layout: {
+			'text-field': ['get', 'zone_status'],
+			'text-size': ['interpolate', ['linear'], ['zoom'], 7, 8, 9, 13],
+			'text-font': ['Arimo-Bold']
+		},
+		minzoom: 6
+	});
+
 	map.addLayer({
 		source: 'los_angeles_city_fire_evac',
 		id: 'los_angeles_city_fire_evac_txt',
 		type: 'symbol',
+		filter: ['in', ['get', 'Label'], ['literal', ['Mandatory', 'Warning']]],
 		paint: {
 			'text-color': darkMode ? '#ccaaaa' : '#cc0000'
 		},
@@ -666,6 +683,7 @@ export function makeFireMap(map: maplibregl.Map, chateaus_in_frame: Writable<str
 		source: 'fire_evac_manual',
 		id: 'fire_evac_manual_txt',
 		type: 'symbol',
+		filter: ['in', ['get', 'status'], ['literal', ['go', 'set']]],
 		paint: {
 			'text-color': darkMode ? '#ccaaaa' : '#cc0000'
 		},

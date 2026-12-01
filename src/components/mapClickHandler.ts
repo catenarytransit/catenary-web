@@ -1,3 +1,4 @@
+import { evacuationDetails, evacuationLabelSources, type EvacuationSource } from '$lib/features/map/layers/evacuationDetails';
 import { alertFeatureUrl, weatherSymbol } from '$lib/features/map/layers/floodAlerts';
 import * as maplibregl from 'maplibre-gl';
 import type { Writable } from 'svelte/store';
@@ -8,6 +9,7 @@ import { recordOsmItemVisit } from '$lib/features/search/state/stationHistory';
 import { dispatchDirectionsMapSelection, type DirectionsLocation } from '$lib/features/search/state/directionsSearch';
 import {
 	WeatherAlertStack,
+	EvacuationStack,
 	MapSelectionScreen,
 	StackInterface,
 	MapSelectionOption,
@@ -47,7 +49,7 @@ export function setup_click_handler(
 			(layer.maxzoom == null || zoom < layer.maxzoom) &&
 			map.getLayoutProperty(layer.id, 'visibility') !== 'none'
 		).map((layer) => layer.id);
-		interactiveLayers.push(...poiLayers);
+		interactiveLayers.push(...poiLayers, ...Object.keys(evacuationLabelSources));
 		// The trajectory layer names differ between modes; use source IDs, not
 		// hard-coded layer names, so all actively drawn vehicles are clickable.
 		interactiveLayers.push(...styleLayers.filter((layer) =>
@@ -154,6 +156,18 @@ export function setup_click_handler(
 						lon: e.lngLat.lng
 					};
 			if (dispatchDirectionsMapSelection(location)) return;
+
+			const evacuation = selectedFeatures.find((feature) =>
+				Object.prototype.hasOwnProperty.call(evacuationLabelSources, feature.layer.id) &&
+				evacuationLabelSources[feature.layer.id as keyof typeof evacuationLabelSources] === feature.source
+			);
+			if (evacuation) {
+				const details = evacuationDetails(evacuation.source as EvacuationSource, evacuation.properties ?? {});
+				data_stack_store.update(items => [...items, new StackInterface(new EvacuationStack(details), true)].slice(-25));
+				on_sidebar_trigger_store.update(x => x + 1);
+				setSidebarOpen();
+				return;
+			}
 
 			if (map.getZoom() >= 10 && map.getLayer(weatherSymbol)) {
 				const alert = map.queryRenderedFeatures(clickBbox, { layers: [weatherSymbol] })[0];
