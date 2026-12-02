@@ -10,6 +10,8 @@
 	let selected: ShapeRouteHit[] = [];
 	let error = '';
 	let loading = true;
+	let featureCount = 0;
+	let tileStatus = 'Checking tile endpoint…';
 
 	onMount(() => {
 		configureMapLibreWorkers();
@@ -22,34 +24,24 @@
 			maxZoom: 22,
 			style: {
 				version: 8,
-				sources: {},
-				layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e8e8e8' } }]
+				sources: {
+					railsegments: { type: 'vector', tiles: ['https://birch.catenarymaps.org/rail_shape_segments/{z}/{x}/{y}'], minzoom: 0, maxzoom: 22, attribution: 'Catenary Maps' }
+				},
+				layers: [
+					{ id: 'background', type: 'background', paint: { 'background-color': '#e8e8e8' } },
+					{ id: 'railsegments-only', type: 'line', source: 'railsegments', 'source-layer': 'data',
+						layout: { 'line-cap': 'round', 'line-join': 'round' },
+						paint: { 'line-color': ['to-color', ['concat', '#', ['to-string', ['coalesce', ['get', 'color'], '515152']]], '#515152'], 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1.2, 9, 2, 12, 3, 18, 5], 'line-opacity': 1 }
+					}
+				]
 			}
 		});
 		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		map.on('load', () => {
-			// Explicit tile template bypasses the production TileJSON maxzoom of
-			// 11 so this diagnostic page requests actual segment tiles at high zoom.
-			map.addSource('railsegments', {
-				type: 'vector',
-				tiles: ['https://birch.catenarymaps.org/rail_shape_segments/{z}/{x}/{y}?scope=map&mode=all'],
-				minzoom: 0,
-				maxzoom: 22,
-				attribution: 'Catenary Maps'
+			map.on('idle', () => {
+				loading = false;
+				featureCount = map.queryRenderedFeatures({ layers: ['railsegments-only'] }).length;
 			});
-			map.addLayer({
-				id: 'railsegments-only',
-				type: 'line',
-				source: 'railsegments',
-				'source-layer': 'data',
-				layout: { 'line-cap': 'round', 'line-join': 'round' },
-				paint: {
-					'line-color': ['to-color', ['concat', '#', ['coalesce', ['get', 'color'], '515152']], '#515152'],
-					'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 5, 0.8, 9, 1.5, 12, 2.5, 18, 4],
-					'line-opacity': 1
-				}
-			});
-			map.on('idle', () => { loading = false; });
 			map.on('click', (event) => {
 				const { x, y } = event.point;
 				selected = shapeRouteHits(map.queryRenderedFeatures(
@@ -62,7 +54,24 @@
 		map.on('zoom', () => { zoom = map.getZoom(); });
 		map.on('error', (event) => { error = event.error?.message ?? 'Failed to load rail segment tiles'; loading = false; });
 		zoom = map.getZoom();
-		return () => map.remove();
+		const controller = new AbortController();
+		// Probe a tile at the actual starting camera, not an arbitrary city.
+		const center = map.getCenter();
+		const z = Math.floor(map.getZoom());
+		const n = 2 ** z;
+		const x = ((Math.floor((center.lng + 180) / 360 * n) % n) + n) % n;
+		const lat = Math.max(-85.051129, Math.min(85.051129, center.lat)) * Math.PI / 180;
+		const y = Math.max(0, Math.min(n - 1, Math.floor((1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2 * n)));
+		fetch(`https://birch.catenarymaps.org/rail_shape_segments/${z}/${x}/${y}`, { signal: controller.signal })
+			.then(async (response) => {
+				if (!response.ok) throw new Error(`Tile endpoint HTTP ${response.status}`);
+				const type = response.headers.get('content-type') ?? '';
+				if (!/protobuf|vector-tile|octet-stream/i.test(type)) throw new Error(`Unexpected tile content type: ${type}`);
+				const bytes = (await response.arrayBuffer()).byteLength;
+				tileStatus = bytes ? `Initial tile: ${bytes.toLocaleString()} bytes` : 'Initial tile is empty; check Maple ingestion or pan to another region.';
+			})
+			.catch((err) => { if (!controller.signal.aborted) tileStatus = String(err); });
+		return () => { controller.abort(); map.remove(); };
 	});
 </script>
 
@@ -76,6 +85,9 @@
 	<p>Zoom {zoom.toFixed(2)} · All rail modes</p>
 	<p class="text-xs text-gray-600">Consolidated geometry at every zoom. No original shapes or basemap features.</p>
 	{#if loading}<p role="status">Loading segment tiles…</p>{/if}
+	<p class="text-xs">{tileStatus}</p>
+	<p class="text-xs">Rendered features: {featureCount}</p>
+	{#if !loading && featureCount === 0 && !error}<p class="text-amber-700">No rail segments in view. Existing GTFS feeds must be re-ingested by Maple before segments become available.</p>{/if}
 	{#if error}<p role="alert" class="text-red-700">{error}</p>{/if}
 	{#if selected.length}
 		<h2 class="mt-2 font-semibold">Selected routes</h2>
