@@ -194,7 +194,7 @@ export class RouteMapSelector {
 	public colour: string;
 	public name: string | null;
 
-	constructor(chateau_id: string, route_id: string, colour: string, name: string) {
+	constructor(chateau_id: string, route_id: string, colour: string, name: string, public text_colour: string = '#ffffff') {
 		this.chateau_id = chateau_id;
 		this.route_id = route_id;
 		this.colour = colour;
