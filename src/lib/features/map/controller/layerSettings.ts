@@ -1,3 +1,4 @@
+import { RAIL_CATEGORIES, railOverviewLayerIds, railShapeZoomRanges } from '../layers/railSegments';
 import { get } from 'svelte/store';
 import type maplibregl from 'maplibre-gl';
 import { applyVehicleFilters } from '$components/filterState';
@@ -224,7 +225,18 @@ function applyCategorySettings(
 
 	for (const layerId of [categoryLayers.shapes, categoryLayers.labelshapes]) {
 		if (layerId && map.getLayer(layerId)) {
-			map.setLayerZoomRange(layerId, minZoom, 24);
+			if (RAIL_CATEGORIES.some((rail) => rail === category)) {
+				const ranges = railShapeZoomRanges(minZoom);
+				map.setLayerZoomRange(layerId, ...ranges.detail);
+				for (const overviewId of railOverviewLayerIds(layerId)) {
+					if (!map.getLayer(overviewId)) continue;
+					map.setLayerZoomRange(overviewId, ...ranges.overview);
+					setVisibility(map, overviewId, ranges.overviewVisible &&
+						(layerId === categoryLayers.shapes ? settings.shapes : settings.labelshapes));
+				}
+			} else {
+				map.setLayerZoomRange(layerId, minZoom, 24);
+			}
 		}
 	}
 
