@@ -1,13 +1,18 @@
+import { railShapeVariants } from '$lib/features/map/layers/railSegments';
+import type { LayerSpecification } from 'maplibre-gl';
 import { layerspercategory } from '../layernames';
 
 export function addShapes(map: maplibregl.Map, darkMode: boolean) {
+	const addShapeLayer = (layer: LayerSpecification) => {
+		for (const variant of railShapeVariants(layer)) map.addLayer(variant);
+	};
 	const urlParams = new URLSearchParams(window.location.search);
 
 	//BUS
 
 	// COACH SHAPES: added before bus so they draw underneath it. They are more prominent than
 	// bus when zoomed out, and converge to bus's width and opacity by zoom 14.
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.coach.shapes,
 		type: 'line',
 		source: 'coachshapes',
@@ -23,7 +28,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 5
 	});
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.bus.shapes,
 		type: 'line',
 		source: 'busshapes',
@@ -71,7 +76,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 11
 	});
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.bus.labelshapes,
 		type: 'symbol',
 		source: 'busshapes',
@@ -144,7 +149,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 
 	//COACH
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.coach.labelshapes,
 		type: 'symbol',
 		source: 'coachshapes',
@@ -179,7 +184,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 	});
 
 	//OTHER SHAPES
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.other.shapes,
 		type: 'line',
 		source: 'othershapes',
@@ -205,7 +210,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 3
 	});
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.other.labelshapes,
 		type: 'symbol',
 
@@ -245,7 +250,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 3
 	});
 
-	map.addLayer({
+	addShapeLayer({
 		id: 'ferryshapes',
 		type: 'line',
 		source: 'othershapes',
@@ -263,7 +268,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 
 	let default_grey = darkMode ? '#919191' : '#515152';
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.intercityrail.shapes,
 		type: 'line',
 		source: 'intercityrailshapes',
@@ -271,7 +276,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		filter: [
 			'all',
 			['any', ['==', 2, ['get', 'route_type']]],
-			['!', ['all', ['==', ['get', 'chateau'], 'gotransit'], ['==', ['get', 'shape_id'], 'UNGL']]],
+			['!', ['all', ['==', ['get', 'chateau'], 'gotransit'], ['==', ['coalesce', ['get', 'source_shape_id'], ['get', 'shape_id']], 'UNGL']]],
 			[
 				'!',
 				[
@@ -320,7 +325,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 	});
 
 	//metro
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.metro.shapes,
 		type: 'line',
 		source: 'localcityrailshapes',
@@ -363,7 +368,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 5
 	});
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.metro.labelshapes,
 		type: 'symbol',
 		source: 'localcityrailshapes',
@@ -408,7 +413,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 	});
 
 	//tram
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.tram.shapes,
 		type: 'line',
 		source: 'localcityrailshapes',
@@ -462,7 +467,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 5
 	});
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.tram.labelshapes,
 		type: 'symbol',
 		source: 'localcityrailshapes',
@@ -512,7 +517,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 
 	//INTERCITY RAIL
 
-	map.addLayer({
+	addShapeLayer({
 		id: layerspercategory.intercityrail.labelshapes,
 		type: 'symbol',
 		source: 'intercityrailshapes',
@@ -520,7 +525,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		filter: [
 			'all',
 			['any', ['==', 2, ['get', 'route_type']]],
-			['!', ['all', ['==', ['get', 'chateau'], 'gotransit'], ['==', ['get', 'shape_id'], 'UNGL']]],
+			['!', ['all', ['==', ['get', 'chateau'], 'gotransit'], ['==', ['coalesce', ['get', 'source_shape_id'], ['get', 'shape_id']], 'UNGL']]],
 			[
 				'!',
 				[
