@@ -1,6 +1,8 @@
 import type maplibregl from 'maplibre-gl';
 
 const VECTOR_SOURCES = [
+	{ id: 'railsegments', url: 'https://birch.catenarymaps.org/rail_shape_segments' },
+	{ id: 'railunprocessed', url: 'https://birch.catenarymaps.org/rail_shapes_unprocessed' },
 	{ id: 'intercityrailshapes', url: 'https://birch1.catenarymaps.org/shapes_intercity_rail' },
 	{ id: 'localcityrailshapes', url: 'https://birch2.catenarymaps.org/shapes_local_rail' },
 	{ id: 'othershapes', url: 'https://birch3.catenarymaps.org/shapes_ferry' },
