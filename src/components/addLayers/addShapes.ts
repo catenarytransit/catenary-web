@@ -1,18 +1,13 @@
-import { railShapeVariants } from '$lib/features/map/layers/railSegments';
-import type { LayerSpecification } from 'maplibre-gl';
 import { layerspercategory } from '../layernames';
 
 export function addShapes(map: maplibregl.Map, darkMode: boolean) {
-	const addShapeLayer = (layer: LayerSpecification) => {
-		for (const variant of railShapeVariants(layer)) map.addLayer(variant);
-	};
 	const urlParams = new URLSearchParams(window.location.search);
 
 	//BUS
 
 	// COACH SHAPES: added before bus so they draw underneath it. They are more prominent than
 	// bus when zoomed out, and converge to bus's width and opacity by zoom 14.
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.coach.shapes,
 		type: 'line',
 		source: 'coachshapes',
@@ -28,7 +23,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 5
 	});
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.bus.shapes,
 		type: 'line',
 		source: 'busshapes',
@@ -76,7 +71,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 11
 	});
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.bus.labelshapes,
 		type: 'symbol',
 		source: 'busshapes',
@@ -149,7 +144,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 
 	//COACH
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.coach.labelshapes,
 		type: 'symbol',
 		source: 'coachshapes',
@@ -184,7 +179,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 	});
 
 	//OTHER SHAPES
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.other.shapes,
 		type: 'line',
 		source: 'othershapes',
@@ -210,7 +205,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 3
 	});
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.other.labelshapes,
 		type: 'symbol',
 
@@ -250,7 +245,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 3
 	});
 
-	addShapeLayer({
+	map.addLayer({
 		id: 'ferryshapes',
 		type: 'line',
 		source: 'othershapes',
@@ -268,7 +263,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 
 	let default_grey = darkMode ? '#919191' : '#515152';
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.intercityrail.shapes,
 		type: 'line',
 		source: 'intercityrailshapes',
@@ -325,7 +320,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 	});
 
 	//metro
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.metro.shapes,
 		type: 'line',
 		source: 'localcityrailshapes',
@@ -368,7 +363,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 5
 	});
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.metro.labelshapes,
 		type: 'symbol',
 		source: 'localcityrailshapes',
@@ -413,7 +408,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 	});
 
 	//tram
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.tram.shapes,
 		type: 'line',
 		source: 'localcityrailshapes',
@@ -467,7 +462,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 		minzoom: 5
 	});
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.tram.labelshapes,
 		type: 'symbol',
 		source: 'localcityrailshapes',
@@ -517,7 +512,7 @@ export function addShapes(map: maplibregl.Map, darkMode: boolean) {
 
 	//INTERCITY RAIL
 
-	addShapeLayer({
+	map.addLayer({
 		id: layerspercategory.intercityrail.labelshapes,
 		type: 'symbol',
 		source: 'intercityrailshapes',
