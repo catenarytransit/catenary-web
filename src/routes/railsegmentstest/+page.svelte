@@ -22,22 +22,29 @@
 			zoom: 8,
 			minZoom: 0,
 			maxZoom: 22,
-			style: {
-				version: 8,
-				sources: {
-					railsegments: { type: 'vector', tiles: ['https://birch.catenarymaps.org/rail_shape_segments/{z}/{x}/{y}'], minzoom: 0, maxzoom: 22, attribution: 'Catenary Maps' }
-				},
-				layers: [
-					{ id: 'background', type: 'background', paint: { 'background-color': '#e8e8e8' } },
-					{ id: 'railsegments-only', type: 'line', source: 'railsegments', 'source-layer': 'data',
-						layout: { 'line-cap': 'round', 'line-join': 'round' },
-						paint: { 'line-color': ['to-color', ['concat', '#', ['to-string', ['coalesce', ['get', 'color'], '515152']]], '#515152'], 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1.2, 9, 2, 12, 3, 18, 5], 'line-opacity': 1 }
-					}
-				]
-			}
+			style: '/light-style.json'
 		});
 		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		map.on('load', () => {
+			map.addSource('railsegments', {
+				type: 'vector',
+				tiles: ['https://birch.catenarymaps.org/rail_shape_segments/{z}/{x}/{y}'],
+				minzoom: 0,
+				maxzoom: 22,
+				attribution: 'Catenary Maps'
+			});
+			map.addLayer({
+				id: 'railsegments-only',
+				type: 'line',
+				source: 'railsegments',
+				'source-layer': 'data',
+				layout: { 'line-cap': 'round', 'line-join': 'round' },
+				paint: {
+					'line-color': ['to-color', ['concat', '#', ['to-string', ['coalesce', ['get', 'color'], '515152']]], '#515152'],
+					'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1.2, 9, 2, 12, 3, 18, 5],
+					'line-opacity': 1
+				}
+			});
 			map.on('idle', () => {
 				loading = false;
 				featureCount = map.queryRenderedFeatures({ layers: ['railsegments-only'] }).length;
@@ -83,7 +90,7 @@
 <aside class="fixed top-3 left-3 z-10 max-w-[min(24rem,80vw)] max-h-[70vh] overflow-auto rounded-lg bg-white p-3 text-sm text-gray-900 shadow">
 	<h1 class="font-semibold">Rail segments only</h1>
 	<p>Zoom {zoom.toFixed(2)} · All rail modes</p>
-	<p class="text-xs text-gray-600">Consolidated geometry at every zoom. No original shapes or basemap features.</p>
+	<p class="text-xs text-gray-600">Consolidated geometry at every zoom over the light basemap. No original GTFS shapes.</p>
 	{#if loading}<p role="status">Loading segment tiles…</p>{/if}
 	<p class="text-xs">{tileStatus}</p>
 	<p class="text-xs">Rendered features: {featureCount}</p>
