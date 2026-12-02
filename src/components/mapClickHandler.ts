@@ -1,4 +1,4 @@
-import { RAIL_SEGMENT_SOURCES, shapeRouteHits } from '$lib/features/map/layers/railSegments';
+import { shapeRouteHits } from '$lib/features/map/layers/railSegments';
 import { evacuationDetails, evacuationLabelSources, type EvacuationSource } from '$lib/features/map/layers/evacuationDetails';
 import { alertFeatureUrl, weatherSymbol } from '$lib/features/map/layers/floodAlerts';
 import * as maplibregl from 'maplibre-gl';
@@ -51,9 +51,6 @@ export function setup_click_handler(
 			map.getLayoutProperty(layer.id, 'visibility') !== 'none'
 		).map((layer) => layer.id);
 		interactiveLayers.push(...poiLayers, ...Object.keys(evacuationLabelSources));
-		interactiveLayers.push(...styleLayers.filter((layer) =>
-			'source' in layer && RAIL_SEGMENT_SOURCES.some((source) => layer.source === source)
-		).map((layer) => layer.id));
 		// The trajectory layer names differ between modes; use source IDs, not
 		// hard-coded layer names, so all actively drawn vehicles are clickable.
 		interactiveLayers.push(...styleLayers.filter((layer) =>
@@ -239,7 +236,6 @@ export function setup_click_handler(
 					x.source === 'coachshapes' ||
 					x.source === 'localcityrailshapes' ||
 					x.source === 'intercityrailshapes' ||
-					RAIL_SEGMENT_SOURCES.some((source) => x.source === source) ||
 					x.source == 'othershapes' ||
 					x.layer.id === 'ferryshapes'
 			);
