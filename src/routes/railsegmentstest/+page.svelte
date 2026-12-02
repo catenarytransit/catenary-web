@@ -2,6 +2,7 @@
 	import * as maplibregl from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { onMount } from 'svelte';
+	import { configureMapLibreWorkers } from '$lib/features/map/configureMapLibreWorkers';
 	import { shapeRouteHits, type ShapeRouteHit } from '$lib/features/map/layers/railSegments';
 
 	let container: HTMLDivElement;
@@ -11,6 +12,7 @@
 	let loading = true;
 
 	onMount(() => {
+		configureMapLibreWorkers();
 		const map = new maplibregl.Map({
 			container,
 			hash: 'pos',
