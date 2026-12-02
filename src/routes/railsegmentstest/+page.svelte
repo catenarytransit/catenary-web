@@ -79,7 +79,7 @@
 	<title>Catenary Maps – Rail segments only</title>
 </svelte:head>
 
-<div bind:this={container} class="fixed inset-0" aria-label="Rail segment demonstration map"></div>
+<div bind:this={container} class="rail-demo-map" aria-label="Rail segment demonstration map"></div>
 <aside class="fixed top-3 left-3 z-10 max-w-[min(24rem,80vw)] max-h-[70vh] overflow-auto rounded-lg bg-white p-3 text-sm text-gray-900 shadow">
 	<h1 class="font-semibold">Rail segments only</h1>
 	<p>Zoom {zoom.toFixed(2)} · All rail modes</p>
@@ -104,3 +104,16 @@
 		<p class="mt-2 text-xs">Click a segment to inspect its route memberships.</p>
 	{/if}
 </aside>
+
+<style>
+	/* MapLibre's stylesheet sets .maplibregl-map to position: relative.
+	   Use a scoped rule with higher specificity and explicit viewport size. */
+	.rail-demo-map {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: 100vw;
+		height: 100vh;
+		height: 100dvh;
+	}
+</style>
