@@ -102,13 +102,33 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 		minzoom: 3
 	});
 
+	// Draw alternative route shapes below the selected shape and its backing.
+	// Only explicit false is inactive; trip/history overlays omit is_active.
+	map.addLayer({
+		id: 'contextlineinactive',
+		type: 'line',
+		source: 'transit_shape_context',
+		filter: ['==', ['get', 'is_active'], false],
+		paint: {
+			'line-color': ['get', 'color'],
+			'line-width': ['interpolate', ['linear'], ['zoom'], 7, 3.5, 14, 6],
+			'line-opacity': 0.35
+		},
+		minzoom: 3
+	});
+
 	map.addLayer({
 		id: 'contextlinebacking',
 		type: 'line',
 		source: 'transit_shape_context',
+		filter: ['!=', ['get', 'is_active'], false],
 		paint: {
 			'line-color': '#ffffff',
-			'line-width': ['interpolate', ['linear'], ['zoom'], 7, 4, 14, 8],
+			'line-width': [
+				'interpolate', ['linear'], ['zoom'],
+				7, ['case', ['==', ['get', 'is_active'], true], 5, 4],
+				14, ['case', ['==', ['get', 'is_active'], true], 9, 8]
+			],
 			'line-opacity': 0.9
 			//'line-emissive-strength': 1
 			// 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.2, 10, 0.4]
@@ -120,9 +140,11 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 		id: 'contextline',
 		type: 'line',
 		source: 'transit_shape_context',
+		filter: ['!=', ['get', 'is_active'], false],
 		paint: {
 			'line-color': ['get', 'color'],
-			'line-width': ['interpolate', ['linear'], ['zoom'], 7, 3.5, 14, 6]
+			'line-width': ['interpolate', ['linear'], ['zoom'], 7, 3.5, 14, 6],
+			'line-opacity': 1
 			//'line-opacity': ['step', ['zoom'], 0.7, 7, 0.8, 8, 0.9]
 			//'line-emissive-strength': 1
 			//'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.2, 10, 0.4]
