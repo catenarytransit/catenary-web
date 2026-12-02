@@ -234,9 +234,10 @@
 
 	async function update_map_shapes() {
 		let map = get(map_pointer_store);
-		if (requests.signal.aborted || !map || !route_data || !activePattern) return;
+		if (requests.signal.aborted || !map || !route_data?.shape_ids || !activePattern) return;
 
-		let directionIdFirst = new_directions_from_parent_store[activePattern][0];
+		let directionIdFirst = new_directions_from_parent_store[activePattern]?.[0];
+		if (!directionIdFirst) return;
 		let directionReference = route_data.direction_patterns[directionIdFirst];
 		let active_shape_id = directionReference.direction_pattern.gtfs_shape_id;
 
@@ -298,6 +299,9 @@
 		let directionReference = route_data.direction_patterns[directionIdFirst];
 
 		let shape_id = directionReference.direction_pattern.gtfs_shape_id;
+
+		// Restyle already loaded shapes immediately, even if the new one is still loading.
+		update_map_shapes();
 
 		if (shape_id && !fetched_shapes[shape_id]) {
 			// Await for it so it loads synchronously if it hasn't.
