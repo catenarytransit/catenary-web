@@ -1,37 +1,3 @@
-import type maplibregl from 'maplibre-gl';
-
-export const RAIL_DETAIL_ZOOM = 12;
-export const RAIL_SEGMENT_SOURCES = ['railsegments', 'railunprocessed'] as const;
-export const RAIL_CATEGORIES = ['intercityrail', 'metro', 'tram'] as const;
-
-export function railOverviewLayerIds(id: string): string[] {
-	return RAIL_SEGMENT_SOURCES.map((source) => `${id}-${source}`);
-}
-
-// Keep the original paint/layout/filter rules and draw only one zoom band.
-export function railShapeVariants(layer: maplibregl.LayerSpecification): maplibregl.LayerSpecification[] {
-	if (!('source' in layer) || !['intercityrailshapes', 'localcityrailshapes'].includes(String(layer.source))) {
-		return [layer];
-	}
-	return [
-		{ ...layer, minzoom: RAIL_DETAIL_ZOOM },
-		...RAIL_SEGMENT_SOURCES.map((source) => ({
-			...layer,
-			id: `${layer.id}-${source}`,
-			source,
-			maxzoom: RAIL_DETAIL_ZOOM
-		}))
-	];
-}
-
-export function railShapeZoomRanges(minZoom: number) {
-	return {
-		detail: [Math.max(minZoom, RAIL_DETAIL_ZOOM), 24] as const,
-		overview: [Math.min(minZoom, RAIL_DETAIL_ZOOM), RAIL_DETAIL_ZOOM] as const,
-		overviewVisible: minZoom < RAIL_DETAIL_ZOOM
-	};
-}
-
 export interface ShapeRouteHit {
 	chateau: string;
 	routeId: string;
@@ -73,7 +39,7 @@ export function shapeRouteHits(features: readonly { source: string; properties?:
 	for (const feature of features) {
 		const p = feature.properties;
 		if (!p || typeof p.chateau !== 'string' || !p.chateau) continue;
-		const consolidated = feature.source === 'railsegments';
+		const consolidated = feature.source === 'railsegments' || p.geometry_type === 'segment';
 		const routeIds = consolidated && typeof p.route_id === 'string' && p.route_id
 			? [p.route_id] : parseShapeRoutes(p.routes);
 		for (const routeId of routeIds) {

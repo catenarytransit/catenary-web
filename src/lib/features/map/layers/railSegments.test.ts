@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseShapeRoutes, railShapeVariants, railShapeZoomRanges, shapeRouteHits } from './railSegments';
+import { parseShapeRoutes, shapeRouteHits } from './railSegments';
 
 describe('rail segments', () => {
-	it('keeps original layer IDs and switches at zoom 12 without overlapping', () => {
-		const layers = railShapeVariants({ id: 'metroshapes', type: 'line', source: 'localcityrailshapes', 'source-layer': 'data', minzoom: 5 });
-		expect(layers.map(l => [l.id, l.minzoom, l.maxzoom])).toEqual([
-			['metroshapes', 12, undefined],
-			['metroshapes-railsegments', 5, 12],
-			['metroshapes-railunprocessed', 5, 12]
-		]);
-		expect(railShapeZoomRanges(15)).toEqual({ detail: [15,24], overview: [12,12], overviewVisible: false });
-		expect(railShapeZoomRanges(5)).toEqual({ detail: [12,24], overview: [5,12], overviewVisible: true });
-	});
-	it('does not alter bus layers', () => {
-		const layer = { id: 'busshapes', type: 'line' as const, source: 'busshapes' };
-		expect(railShapeVariants(layer)).toEqual([layer]);
-	});
 	it('decodes memberships without breaking quoted IDs', () => {
 		expect(parseShapeRoutes('{"a,b","NULL",NULL,c}')).toEqual(['a,b','NULL','c']);
 		expect(parseShapeRoutes('["a","b"]')).toEqual(['a','b']);
@@ -36,5 +22,12 @@ describe('rail segments', () => {
 	});
 	it('keeps fallback route memberships and separates chateaux', () => {
 		expect(shapeRouteHits([{source:'railunprocessed',properties:{chateau:'a',routes:'{r}'}},{source:'railunprocessed',properties:{chateau:'b',routes:'{r}'}}]).length).toBe(2);
+	});
+	it('selects named segments on unified sources and retains every original route', () => {
+		const hits = shapeRouteHits([
+			{ source: 'localcityrailshapes', properties: { chateau: 'a', geometry_type: 'segment', route_id: 'metro', routes: '["metro"]' } },
+			{ source: 'intercityrailshapes', properties: { chateau: 'a', geometry_type: 'original', routes: '["r1","r2"]' } }
+		]);
+		expect(hits.map(h => h.routeId)).toEqual(['metro','r1','r2']);
 	});
 });
