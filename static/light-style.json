@@ -4088,7 +4088,12 @@
         "icon-image": "mbicons:airport_circle",
         "icon-size": 1,
         "text-anchor": "top",
-        "text-field": ["coalesce", ["get", "name"], ["get", "name_en"]],
+        "text-field": [
+          "case",
+          ["==", ["get", "iata"], "SNA"],
+          "Orange County Airport",
+          ["coalesce", ["get", "name"], ["get", "name_en"]]
+        ],
         "text-font": ["Arimo-Regular"],
         "text-max-width": 9,
         "text-offset": [0, 0.6],
