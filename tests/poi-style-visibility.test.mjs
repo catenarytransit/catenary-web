@@ -15,6 +15,15 @@ function evaluate(expression, properties, geometryType = 'Point') {
     case 'coalesce':
       return args.map((arg) => evaluate(arg, properties, geometryType))
         .find((candidate) => candidate !== null && candidate !== undefined);
+    case 'has':
+      return Object.hasOwn(properties, args[0]);
+    case 'case':
+      for (let i = 0; i < args.length - 1; i += 2) {
+        if (value(i)) return value(i + 1);
+      }
+      return value(args.length - 1);
+    case 'concat':
+      return args.map((arg) => evaluate(arg, properties, geometryType)).join('');
     case 'geometry-type':
       return geometryType;
     case 'match': {
@@ -98,5 +107,25 @@ for (const theme of ['light', 'dark']) {
     assert.equal(evaluate(rankTwoToNineteen.filter, { ...office, rank: 1 }), false);
     assert.equal(evaluate(rankTwoToNineteen.filter, { ...office, rank: 20 }), false);
     assert.notEqual(evaluate(rankTwoToNineteen.layout['text-field'], office), '');
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: labels SNA as Orange County Airport without renaming other airports`, () => {
+    const style = JSON.parse(
+      readFileSync(new URL(`../static/${theme}-style.json`, import.meta.url), 'utf8')
+    );
+    const airport = style.layers.find((layer) => layer.id === 'airport');
+    const label = airport.layout['text-field'];
+
+    assert.equal(evaluate(label, { iata: 'SNA', name: 'John Wayne Airport' }), 'Orange County Airport');
+    assert.equal(evaluate(label, { iata: 'SNA', name: 'Different upstream name' }), 'Orange County Airport');
+    assert.equal(evaluate(label, { iata: 'SNA' }), 'Orange County Airport');
+    assert.equal(evaluate(label, { iata: 'LAX', name: 'Los Angeles International Airport' }), 'Los Angeles International Airport');
+    assert.equal(evaluate(label, { iata: 'LAX', name_en: 'Los Angeles International Airport' }), 'Los Angeles International Airport');
+
+    const localized = { iata: 'HND', name: 'Tokyo Haneda Airport', 'name:latin': 'Tokyo Haneda Airport', 'name:nonlatin': '東京国際空港' };
+    assert.equal(evaluate(label, localized),
+      theme === 'dark' ? 'Tokyo Haneda Airport\n東京国際空港' : 'Tokyo Haneda Airport');
   });
 }

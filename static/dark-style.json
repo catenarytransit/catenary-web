@@ -3195,9 +3195,14 @@
         "text-anchor": "top",
         "text-field": [
           "case",
-          ["has", "name:nonlatin"],
-          ["concat", ["get", "name:latin"], "\n", ["get", "name:nonlatin"]],
-          ["coalesce", ["get", "name"], ["get", "name_en"]]
+          ["==", ["get", "iata"], "SNA"],
+          "Orange County Airport",
+          [
+            "case",
+            ["has", "name:nonlatin"],
+            ["concat", ["get", "name:latin"], "\n", ["get", "name:nonlatin"]],
+            ["coalesce", ["get", "name"], ["get", "name_en"]]
+          ]
         ],
         "text-font": ["Arimo-Regular"],
         "text-max-width": 9,
