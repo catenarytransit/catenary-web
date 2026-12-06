@@ -195,5 +195,18 @@
   "current_alerts": "Current Alerts",
   "upcoming_alerts": "Upcoming Alerts",
   "current_alerts_count": "{n} Current Alerts",
-  "upcoming_alerts_count": "{n} Upcoming Alerts"
+  "upcoming_alerts_count": "{n} Upcoming Alerts",
+  "routing_transport_modes": "Allowed transport modes",
+  "routing_modes_all": "All modes",
+  "routing_modes_count": "{n} selected",
+  "routing_modes_select_all": "Select all",
+  "routing_modes_help": "Select at least one public transport mode. Walking and cycling options are unchanged.",
+  "routing_mode_train": "Train",
+  "routing_mode_metro": "Metro",
+  "routing_mode_tram": "Tram",
+  "routing_mode_bus": "Bus",
+  "routing_mode_coach": "Coach",
+  "routing_mode_boat": "Ferry / boat",
+  "routing_mode_funicular": "Funicular / rack railway",
+  "routing_mode_aerial": "Cable car / aerial tramway"
 }

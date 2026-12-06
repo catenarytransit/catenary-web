@@ -108,9 +108,24 @@ export type TransitIcon = 'bus' | 'metro' | 'train' | 'tram' | 'ferry' | null;
 
 export type StreetMode = 'WALK' | 'BIKE';
 
+export const TRANSIT_MODES = [
+	'TRAIN', 'METRO', 'TRAM', 'BUS', 'COACH', 'BOAT', 'FUNICULAR', 'AERIAL_TRAMWAY'
+] as const;
+export type TransitMode = (typeof TRANSIT_MODES)[number];
+
+/** Preserve the unrestricted backend default (including unknown transit classes). */
+export function transitModeRequest(modes: readonly TransitMode[] = TRANSIT_MODES) {
+	const selected = TRANSIT_MODES.filter(mode => modes.includes(mode));
+	if (selected.length === TRANSIT_MODES.length) return {};
+	if (selected.length === 0) throw new RangeError('Select at least one public transport mode');
+	return { modeAndModeOfOperationFilter: [{ exclude: false, ptModes: selected }] };
+}
+
 export interface StreetRoutingSettings {
 	/** Apply the selected access mode to both the origin and destination. */
 	mode: StreetMode;
+	/** Allowed public transport modes, independent of walking/cycling. */
+	transitModes?: readonly TransitMode[];
 	/** Walking/running pace in seconds per kilometre. */
 	walkingPaceSecondsPerKm: number;
 	/** Cycling speed in kilometres per hour. */
@@ -178,6 +193,7 @@ export function walkingSliderPositionToPace(position: number): number {
 export function streetRoutingRequest(settings: StreetRoutingSettings) {
 	const budget = defaultTransitAccessTimeSeconds(settings.mode);
 	return {
+		...transitModeRequest(settings.transitModes),
 		preTransitModes: [settings.mode],
 		postTransitModes: [settings.mode],
 		pedestrianSpeed: walkingPaceToMetersPerSecond(settings.walkingPaceSecondsPerKm),
