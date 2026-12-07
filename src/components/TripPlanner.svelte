@@ -898,7 +898,7 @@
 						<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100">{$_('routing_transport_modes')}</h3>
 						<button type="button" on:click={resetTransitModes} disabled={transitModes.length === TRANSIT_MODES.length} class="rounded px-2 py-1 text-xs font-semibold text-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 disabled:opacity-50 dark:text-cyan-300">{$_('routing_modes_select_all')}</button>
 					</div>
-					<fieldset class="grid grid-cols-2 gap-2">
+					<fieldset class="grid grid-cols-1 gap-2">
 						<legend class="sr-only">{$_('routing_transport_modes')}</legend>
 						{#each TRANSIT_MODES as mode}
 							<label class="flex min-w-0 items-center gap-2 rounded-lg border border-gray-200 bg-white p-2 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
