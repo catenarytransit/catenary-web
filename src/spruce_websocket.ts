@@ -191,12 +191,25 @@ export function subscribeTrajectories(params: ClientTrajectorySubscriptionParams
 	// Keepalive refreshes must not invalidate an otherwise unchanged subscription.
 	const key = JSON.stringify([params.bbox, params.zoom, params.modes, params.precision ?? null, params.client_reference]);
 	if (key !== trajectorySubscriptionKey || !activeTrajectoryParams) {
+		const previous = activeTrajectoryParams;
 		trajectorySubscriptionKey = key;
 		activeTrajectoryParams = {
 			...params,
 			client_reference: `${params.client_reference}_${++trajectoryGeneration}`
 		};
-		trajectoryCache.begin(activeTrajectoryParams.client_reference);
+		// Rotate the generation immediately, but keep rendering previously published
+		// trajectories until each chateau's replacement arrives. If a mode was disabled,
+		// remove its old trajectories immediately instead of retaining them.
+		trajectoryCache.begin(
+			activeTrajectoryParams.client_reference,
+			previous
+				? {
+						allowedModes: previous.modes.some((mode) => !params.modes.includes(mode))
+							? params.modes
+							: undefined
+					}
+				: undefined
+		);
 	}
 	ensureConnection();
 	send({ type: 'subscribe_trajectories', ...activeTrajectoryParams });
