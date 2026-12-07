@@ -82,7 +82,7 @@ export class TrajectorySnapshotCache {
 	}
 
 	private replace(chateau: string, timestamp: number, content: TrajectoryWrapper[]): void {
-		if (content.length === 0 && !Object.hasOwn(this.data, chateau)) return;
+		if (content.length === 0 && !Object.prototype.hasOwnProperty.call(this.data, chateau)) return;
 		const next = { ...this.data };
 		if (content.length) next[chateau] = { timestamp, content };
 		else delete next[chateau];
