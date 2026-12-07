@@ -1,6 +1,7 @@
-import { get } from 'svelte/store';
 import type { Map, GeoJSONSource } from 'maplibre-gl';
-import { spruce_trajectory_data, subscribeTrajectories, unsubscribeTrajectories } from '../spruce_websocket';
+import { spruce_trajectory_data, subscribeTrajectories, unsubscribeTrajectories, pruneTrajectories } from '../spruce_websocket';
+import { getTrajectoryTimes, TRAJECTORY_GRACE_MS, TRAJECTORY_PRUNE_INTERVAL_MS } from '../trajectory_lifecycle';
+import type { AspenisedTrajectory, TrajectoryDataByChateau } from '$lib/types/backend/spruce';
 import { determineDarkModeToBool } from './determineDarkModeToBool';
 import { getContrastColours } from './processVehicleFeature';
 
@@ -8,7 +9,10 @@ let lastTrajectorySubTime = 0;
 let lastTrajectorySubParams = '';
 let interpolationInterval: any = null;
 let wsUnsubscribe: (() => void) | null = null;
-let activeTrajectoriesData: Record<string, { content: any[]; timestamp: number }> = {};
+let activeTrajectoriesData: TrajectoryDataByChateau = {};
+let managedMap: Map | null = null;
+let lastPruneTime = 0;
+const trajectorySources = ['trajectory_buses', 'trajectory_localrail', 'trajectory_intercityrail', 'trajectory_other'] as const;
 let pendingSourceData: Record<string, any> = {};
 let sourceHasFeatures: Record<string, boolean> = {};
 let trajectorySourceDebugged = new Set<string>();
@@ -48,7 +52,7 @@ function calculateBearing(lon1: number, lat1: number, lon2: number, lat2: number
 	return ((brng * 180) / Math.PI + 360) % 360;
 }
 
-function prepareTrajectory(traj: any): PreparedTrajectory | null {
+function prepareTrajectory(traj: AspenisedTrajectory): PreparedTrajectory | null {
 	if (!traj || typeof traj !== 'object' || !Array.isArray(traj.segments) || !Array.isArray(traj.stops)) {
 		return null;
 	}
@@ -66,8 +70,9 @@ function prepareTrajectory(traj: any): PreparedTrajectory | null {
 		}
 	}
 
-	const departure = Date.parse(traj.stops[0]?.departure);
-	const arrival = Date.parse(traj.stops[traj.stops.length - 1]?.arrival);
+	const times = getTrajectoryTimes(traj);
+	const departure = times?.departure ?? NaN;
+	const arrival = times?.arrival ?? NaN;
 	let value: PreparedTrajectory | null = null;
 
 	if (coordinates.length > 0 && Number.isFinite(departure) && Number.isFinite(arrival) && arrival > departure) {
@@ -182,15 +187,28 @@ export function fetch_trajectories(layersettings: Record<string, any>, map: Map)
 	}
 }
 
+function clearTrajectorySources(map: Map): void {
+	pendingSourceData = {};
+	for (const sourceName of trajectorySources) {
+		const source = map.getSource(sourceName) as GeoJSONSource | undefined;
+		if (source && sourceHasFeatures[sourceName]) {
+			source.setData({ type: 'FeatureCollection', features: [] });
+		}
+	}
+	sourceHasFeatures = {};
+}
+
 export function startTrajectoryManager(map: Map) {
 	// Stop existing instances if any
 	stopTrajectoryManager();
+	managedMap = map;
 
 	// Subscribe to spruce trajectory websocket updates
 	wsUnsubscribe = spruce_trajectory_data.subscribe((data) => {
 		console.log('[DEBUGTrajectories] Received spruce_trajectory_data msg:', Object.keys(data).length, 'chateaus');
 		if (data) {
 			activeTrajectoriesData = data;
+			if (Object.keys(data).length === 0) clearTrajectorySources(map);
 		}
 	});
 
@@ -199,6 +217,10 @@ export function startTrajectoryManager(map: Map) {
 		if (!map) return;
 
 		const now = Date.now();
+		if (now - lastPruneTime >= TRAJECTORY_PRUNE_INTERVAL_MS || now < lastPruneTime) {
+			lastPruneTime = now;
+			pruneTrajectories(now);
+		}
 		const darkMode = determineDarkModeToBool();
 
 		const busesFeatures: any[] = [];
@@ -208,7 +230,7 @@ export function startTrajectoryManager(map: Map) {
 
 		for (const chateau in activeTrajectoriesData) {
 			const activeTrajectories = activeTrajectoriesData[chateau].content;
-			const clientNow = Date.now();
+			const clientNow = now;
 
 			for (const wrapper of activeTrajectories) {
 				const traj = wrapper.content;
@@ -216,14 +238,16 @@ export function startTrajectoryManager(map: Map) {
 					continue;
 				}
 
-				const prepared = prepareTrajectory(traj);
-				if (!prepared) continue;
-				const { departure, arrival } = prepared;
+				const times = getTrajectoryTimes(traj);
+				if (!times) continue;
+				const { departure, arrival } = times;
 
-				// Only show vehicle if current time is within trip duration bounds (with 30-second padding)
-				if (clientNow < departure - 30000 || clientNow > arrival + 30000) {
+				// Future and expired trips must not allocate prepared geometry.
+				if (clientNow < departure - TRAJECTORY_GRACE_MS || clientNow > arrival + TRAJECTORY_GRACE_MS) {
 					continue;
 				}
+				const prepared = prepareTrajectory(traj);
+				if (!prepared) continue;
 
 				// Clamp progress to [0, 1]
 				const progress = Math.max(0, Math.min(1, (clientNow - departure) / (arrival - departure)));
@@ -408,10 +432,17 @@ export function stopTrajectoryManager() {
 		wsUnsubscribe();
 		wsUnsubscribe = null;
 	}
+	unsubscribeTrajectories();
+	if (managedMap) clearTrajectorySources(managedMap);
+	managedMap = null;
 	activeTrajectoriesData = {};
 	lastTrajectorySubParams = '';
+	lastTrajectorySubTime = 0;
+	lastPruneTime = 0;
 	pendingSourceData = {};
 	sourceHasFeatures = {};
+	trajectorySourceDebugged.clear();
+	missingTrajectorySources.clear();
 }
 
 export function applyPendingSourceData(map: Map) {
