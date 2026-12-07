@@ -1,11 +1,11 @@
 import { writable } from 'svelte/store';
+import { TrajectorySnapshotCache } from './trajectory_lifecycle';
 import type {
 	BulkFetchResponseV2,
 	ClientTrajectorySubscriptionParams,
 	SpruceClientMessage,
 	SubscribeMapV2Params,
-	TrajectoryDataByChateau,
-	TrajectoryWrapper
+	TrajectoryDataByChateau
 } from '$lib/types/backend/spruce';
 import {
 	extractSpruceMapPayload,
@@ -19,41 +19,12 @@ export const spruce_error = writable<string | null>(null);
 export const spruce_map_data = writable<BulkFetchResponseV2 | null>(null);
 export const spruce_trajectory_data = writable<TrajectoryDataByChateau>({});
 
-let trajectory_timestamps: Record<string, number> = {};
-let trajectory_accumulators: Record<string, TrajectoryWrapper[]> = {};
-let trajectory_publish_timers: Record<string, ReturnType<typeof setTimeout>> = {};
+const trajectoryCache = new TrajectorySnapshotCache((data) => spruce_trajectory_data.set(data));
+let trajectoryGeneration = 0;
+let trajectorySubscriptionKey: string | null = null;
 
-// A trajectory snapshot is normally published when Spruce marks the final chunk.
-// Also publish after chunks settle so a missing/off-by-one final-chunk marker cannot
-// make trajectories disappear completely.
-const TRAJECTORY_CHUNK_SETTLE_MS = 250;
-
-function publishTrajectoryAccumulator(chateau: string): void {
-	const timestamp = trajectory_timestamps[chateau];
-	const content = trajectory_accumulators[chateau];
-	if (timestamp === undefined || !content) return;
-
-	spruce_trajectory_data.update((data) => ({
-		...data,
-		[chateau]: {
-			content: [...content],
-			timestamp
-		}
-	}));
-}
-
-function scheduleTrajectoryPublish(chateau: string): void {
-	const existing = trajectory_publish_timers[chateau];
-	if (existing) clearTimeout(existing);
-
-	trajectory_publish_timers[chateau] = setTimeout(() => {
-		delete trajectory_publish_timers[chateau];
-		console.debug('[Trajectories] publishing settled chunk accumulator', {
-			chateau,
-			count: trajectory_accumulators[chateau]?.length ?? 0
-		});
-		publishTrajectoryAccumulator(chateau);
-	}, TRAJECTORY_CHUNK_SETTLE_MS);
+export function pruneTrajectories(now = Date.now()): void {
+	trajectoryCache.prune(now);
 }
 
 let socket: WebSocket | null = null;
@@ -81,9 +52,11 @@ function ensureConnection() {
 	const url = 'wss://spruce.catenarymaps.org/ws/';
 	console.log(`Connecting to Spruce WS: ${url}`);
 
-	socket = new WebSocket(url);
+	const connection = new WebSocket(url);
+	socket = connection;
 
-	socket.onopen = () => {
+	connection.onopen = () => {
+		if (socket !== connection) return;
 		console.log('Spruce WS Connected');
 		spruce_status.set('connected');
 		spruce_error.set(null);
@@ -111,7 +84,8 @@ function ensureConnection() {
 		}
 	};
 
-	socket.onmessage = (event: MessageEvent<unknown>) => {
+	connection.onmessage = (event: MessageEvent<unknown>) => {
+		if (socket !== connection) return;
 		try {
 			if (typeof event.data !== 'string') {
 				console.warn('Ignoring non-text Spruce WS message');
@@ -132,6 +106,7 @@ function ensureConnection() {
 			}
 
 			if (parsed.type === 'buffer') {
+				if (!activeTrajectoryParams || parsed.client_reference !== activeTrajectoryParams.client_reference) return;
 				for (const item of parsed.content) {
 					const traj = item.content;
 					if (traj.route_id === '') traj.route_id = null;
@@ -158,43 +133,7 @@ function ensureConnection() {
 					}
 				}
 
-				const chateau = parsed.chateau || 'unknown';
-
-				if (parsed.timestamp !== trajectory_timestamps[chateau]) {
-					const pendingPublish = trajectory_publish_timers[chateau];
-					if (pendingPublish) {
-						clearTimeout(pendingPublish);
-						delete trajectory_publish_timers[chateau];
-					}
-					trajectory_timestamps[chateau] = parsed.timestamp;
-					trajectory_accumulators[chateau] = [...parsed.content];
-				} else {
-					trajectory_accumulators[chateau] ??= [];
-					trajectory_accumulators[chateau].push(...parsed.content);
-				}
-
-				console.debug('[Trajectories] received buffer chunk', {
-					chateau,
-					timestamp: parsed.timestamp,
-					chunk_index: parsed.chunk_index,
-					total_chunks: parsed.total_chunks,
-					chunk_size: parsed.content.length,
-					accumulated: trajectory_accumulators[chateau].length
-				});
-
-				const isFinalChunk =
-					parsed.total_chunks === 0 || parsed.chunk_index === parsed.total_chunks - 1;
-
-				if (isFinalChunk) {
-					const pendingPublish = trajectory_publish_timers[chateau];
-					if (pendingPublish) {
-						clearTimeout(pendingPublish);
-						delete trajectory_publish_timers[chateau];
-					}
-					publishTrajectoryAccumulator(chateau);
-				} else {
-					scheduleTrajectoryPublish(chateau);
-				}
+				trajectoryCache.accept(parsed);
 			} else if (parsed.type === 'pong') {
 				console.log('Spruce WS received pong');
 			} else if (parsed.type === 'error') {
@@ -206,10 +145,13 @@ function ensureConnection() {
 		}
 	};
 
-	socket.onclose = (event) => {
+	connection.onclose = (event) => {
+		if (socket !== connection) return;
 		console.log('Spruce WS Closed', event.code, event.reason);
 		spruce_status.set('disconnected');
 		socket = null;
+		// No pending chunk or snapshot from a disconnected transport may survive reconnect.
+		trajectoryCache.begin(activeTrajectoryParams?.client_reference ?? null);
 
 		if (heartbeatInterval) {
 			clearInterval(heartbeatInterval);
@@ -223,7 +165,8 @@ function ensureConnection() {
 		}, 3000);
 	};
 
-	socket.onerror = (error) => {
+	connection.onerror = (error) => {
+		if (socket !== connection) return;
 		console.error('Spruce WebSocket error', error);
 		spruce_status.set('error');
 	};
@@ -245,13 +188,25 @@ export function updateMap(input: UpdateMapInput) {
 }
 
 export function subscribeTrajectories(params: ClientTrajectorySubscriptionParams) {
-	activeTrajectoryParams = params;
+	// Keepalive refreshes must not invalidate an otherwise unchanged subscription.
+	const key = JSON.stringify([params.bbox, params.zoom, params.modes, params.precision ?? null, params.client_reference]);
+	if (key !== trajectorySubscriptionKey || !activeTrajectoryParams) {
+		trajectorySubscriptionKey = key;
+		activeTrajectoryParams = {
+			...params,
+			client_reference: `${params.client_reference}_${++trajectoryGeneration}`
+		};
+		trajectoryCache.begin(activeTrajectoryParams.client_reference);
+	}
 	ensureConnection();
-	send({ type: 'subscribe_trajectories', ...params });
+	send({ type: 'subscribe_trajectories', ...activeTrajectoryParams });
 }
 
 export function unsubscribeTrajectories() {
+	const wasSubscribed = activeTrajectoryParams !== null;
 	activeTrajectoryParams = null;
-	ensureConnection();
-	send({ type: 'unsubscribe_trajectories' });
+	trajectorySubscriptionKey = null;
+	trajectoryCache.begin(null);
+	// Teardown must not open a new connection or wait for the server's empty buffers.
+	if (wasSubscribed) send({ type: 'unsubscribe_trajectories' });
 }
