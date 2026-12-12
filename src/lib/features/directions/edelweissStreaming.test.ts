@@ -3,7 +3,7 @@ import {
 	createRouteQuery, pageQuery, emptyEdelweissPage, mergeEdelweissPages,
 	parseEdelweissPage, itineraryIdentity, INITIAL_RESULTS, EARLIER_PAGE_RESULTS, LATER_PAGE_RESULTS
 } from './edelweissStreaming';
-import { DEFAULT_STREET_ROUTING_SETTINGS, type EdelweissItinerary } from './edelweiss';
+import { DEFAULT_STREET_ROUTING_SETTINGS, TRANSIT_MODES, type EdelweissItinerary, type TransitMode } from './edelweiss';
 
 const journey = (id: string, minute: number): EdelweissItinerary => ({
 	id,
@@ -13,6 +13,27 @@ const journey = (id: string, minute: number): EdelweissItinerary => ({
 });
 
 describe('Edelweiss stateless streaming pages', () => {
+	it('sends allowed transit modes on initial and cursor requests without changing street modes', () => {
+		const transitModes: TransitMode[] = ['TRAIN', 'METRO'];
+		const base = createRouteQuery({lat:33,lon:-117}, {lat:34,lon:-118}, 1794201234,
+			true, { ...DEFAULT_STREET_ROUTING_SETTINGS, mode: 'BIKE', transitModes });
+		const filter = [{ exclude: false, ptModes: ['TRAIN', 'METRO'] }];
+		expect(base).toMatchObject({ modeAndModeOfOperationFilter: filter, preTransitModes: ['BIKE'], postTransitModes: ['BIKE'] });
+		transitModes.push('BUS'); // A subsequent UI change cannot mutate the frozen request.
+		expect(pageQuery(base, 'before')).toMatchObject({ modeAndModeOfOperationFilter: filter });
+		expect(pageQuery(base, 'after', 'cursor')).toMatchObject({ modeAndModeOfOperationFilter: filter });
+	});
+	it('keeps the backend default unrestricted when all modes are allowed', () => {
+		const query = (transitModes?: readonly TransitMode[]) => createRouteQuery(
+			{lat:33,lon:-117}, {lat:34,lon:-118}, 1794201234, false,
+			{ ...DEFAULT_STREET_ROUTING_SETTINGS, transitModes }
+		);
+		expect(query()).not.toHaveProperty('modeAndModeOfOperationFilter');
+		expect(query(TRANSIT_MODES)).not.toHaveProperty('modeAndModeOfOperationFilter');
+		expect(query(['COACH'])).toMatchObject({ modeAndModeOfOperationFilter: [{ exclude: false, ptModes: ['COACH'] }] });
+		expect(() => query([])).toThrow('Select at least one public transport mode');
+	});
+
 	it('keeps routing options and frozen timestamp across cursor requests', () => {
 		const base = createRouteQuery(
 			{lat: 33.64, lon: -117.84}, {lat: 34.05, lon: -118.24}, 1794201234,

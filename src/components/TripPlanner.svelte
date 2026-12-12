@@ -6,6 +6,7 @@
 		originSelection: DirectionsLocation | null; destinationSelection: DirectionsLocation | null;
 		departure: number; departNow: boolean; timeMode: 'depart' | 'arrive';
 		streetMode: StreetMode; walkingPace: number; cyclingSpeed: number;
+		transitModes: TransitMode[]; transitModesExpanded: boolean;
 		travelOptionsExpanded: boolean; maxPreTransitMinutesOverride: number | null;
 		maxPostTransitMinutesOverride: number | null; maxDirectMinutes: number;
 		routes: EdelweissItinerary[]; selectedRoute: number; expandedRoute: number | null;
@@ -25,7 +26,7 @@
 	import { get } from 'svelte/store';
 	import { data_stack_store, geolocation_store, map_pointer_store } from '$root/globalstores';
 	import { TripPlannerStack } from '$components/stackenum';
-	import { resolveDepartureUnixSeconds, type EdelweissItinerary, isValidPoint, DEFAULT_STREET_ROUTING_SETTINGS, DEFAULT_DIRECT_TRAVEL_TIME_SECONDS, defaultTransitAccessTimeSeconds, formatWalkingPace, walkingPaceToKilometresPerHour, walkingPaceToSliderPosition, walkingSliderPositionToPace, WALKING_PACE_MIN_SECONDS_PER_KM, WALKING_PACE_MAX_SECONDS_PER_KM, type StreetMode } from '$lib/features/directions/edelweiss';
+	import { resolveDepartureUnixSeconds, type EdelweissItinerary, isValidPoint, DEFAULT_STREET_ROUTING_SETTINGS, DEFAULT_DIRECT_TRAVEL_TIME_SECONDS, defaultTransitAccessTimeSeconds, formatWalkingPace, walkingPaceToKilometresPerHour, walkingPaceToSliderPosition, walkingSliderPositionToPace, WALKING_PACE_MIN_SECONDS_PER_KM, WALKING_PACE_MAX_SECONDS_PER_KM, type StreetMode, TRANSIT_MODES, type TransitMode } from '$lib/features/directions/edelweiss';
 	import DatePicker from '$components/DatePicker.svelte';
 	import JourneySkeleton from '$components/JourneySkeleton.svelte';
 	import { _ } from 'svelte-i18n';
@@ -89,6 +90,29 @@
 	let walkingPace = DEFAULT_STREET_ROUTING_SETTINGS.walkingPaceSecondsPerKm;
 	let cyclingSpeed = DEFAULT_STREET_ROUTING_SETTINGS.cyclingSpeedKmH;
 	let travelOptionsExpanded = false;
+	let transitModes: TransitMode[] = [...TRANSIT_MODES];
+	let transitModesExpanded = false;
+	const transitModeLabels: Record<TransitMode, { label: string; icon: string }> = {
+		TRAIN: { label: 'routing_mode_train', icon: 'train' },
+		METRO: { label: 'routing_mode_metro', icon: 'subway' },
+		TRAM: { label: 'routing_mode_tram', icon: 'tram' },
+		BUS: { label: 'routing_mode_bus', icon: 'directions_bus' },
+		COACH: { label: 'routing_mode_coach', icon: 'airport_shuttle' },
+		BOAT: { label: 'routing_mode_boat', icon: 'directions_boat' },
+		FUNICULAR: { label: 'routing_mode_funicular', icon: 'train' },
+		AERIAL_TRAMWAY: { label: 'routing_mode_aerial', icon: 'cable_car' }
+	};
+	function toggleTransitMode(mode: TransitMode): void {
+		if (transitModes.includes(mode) && transitModes.length === 1) return;
+		transitModes = TRANSIT_MODES.filter(item =>
+			item === mode ? !transitModes.includes(item) : transitModes.includes(item));
+		onSpeedCommit();
+	}
+	function resetTransitModes(): void {
+		if (transitModes.length === TRANSIT_MODES.length) return;
+		transitModes = [...TRANSIT_MODES];
+		onSpeedCommit();
+	}
 	// Null means the mode-specific 15-minute walking / 30-minute cycling default.
 	let maxPreTransitMinutesOverride: number | null = null;
 	let maxPostTransitMinutesOverride: number | null = null;
@@ -144,7 +168,7 @@
 	if (cachedSession) {
 		({
 			origin, destination, originSelection, destinationSelection, departure,
-			departNow, timeMode, streetMode, walkingPace, cyclingSpeed,
+			departNow, timeMode, streetMode, walkingPace, cyclingSpeed, transitModes, transitModesExpanded,
 			travelOptionsExpanded, maxPreTransitMinutesOverride, maxPostTransitMinutesOverride, maxDirectMinutes, routes,
 			selectedRoute, expandedRoute, detailsIndex, previousPageCursor, nextPageCursor,
 			originalRouteQuery, routePages, earlierPages, laterPages, routingError,
@@ -331,6 +355,7 @@
 				timeMode === 'arrive',
 				{
 					mode: streetMode,
+					transitModes,
 					walkingPaceSecondsPerKm: walkingPace,
 					cyclingSpeedKmH: cyclingSpeed,
 					maxPreTransitTimeSeconds: maxPreTransitMinutes * 60,
@@ -613,7 +638,7 @@
 		if (stackData instanceof TripPlannerStack && get(data_stack_store).some(entry => entry.data === stackData)) {
 			sessions.set(stackData, {
 				origin, destination, originSelection, destinationSelection, departure,
-				departNow, timeMode, streetMode, walkingPace, cyclingSpeed,
+				departNow, timeMode, streetMode, walkingPace, cyclingSpeed, transitModes, transitModesExpanded,
 				travelOptionsExpanded, maxPreTransitMinutesOverride, maxPostTransitMinutesOverride, maxDirectMinutes, routes,
 				selectedRoute, expandedRoute, detailsIndex, previousPageCursor, nextPageCursor,
 				originalRouteQuery, routePages, earlierPages, laterPages, routingError,
@@ -852,6 +877,41 @@
 				<p class="mt-3 text-xs text-gray-500 dark:text-gray-400">Limits apply to the selected travel mode. Transfers between transit vehicles remain on foot.</p>
 			</div>
 		{/if}
+	</div>
+	<div class="mt-3">
+		<button
+			type="button"
+			on:click={() => (transitModesExpanded = !transitModesExpanded)}
+			aria-expanded={transitModesExpanded}
+			aria-controls="routing-transit-modes"
+			class="flex w-full items-center gap-2 rounded-xl border border-gray-200 bg-transparent px-3 py-2 text-left transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 dark:border-gray-700 dark:hover:bg-gray-800"
+		>
+			<span class="material-symbols-outlined shrink-0 text-lg" aria-hidden="true">directions_transit</span>
+			<span class="min-w-0 flex-1 text-sm font-medium text-gray-700 dark:text-gray-200">{$_('routing_transport_modes')}</span>
+			<span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{transitModes.length === TRANSIT_MODES.length ? $_('routing_modes_all') : $_('routing_modes_count', { values: { n: transitModes.length } })}</span>
+			<span class="material-symbols-outlined text-lg text-gray-500 dark:text-gray-400" aria-hidden="true">{transitModesExpanded ? 'expand_less' : 'expand_more'}</span>
+		</button>
+		<div id="routing-transit-modes" hidden={!transitModesExpanded}>
+			{#if transitModesExpanded}
+				<div transition:slide={{ duration: 180 }} class="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60">
+					<div class="mb-2 flex items-center justify-between gap-2">
+						<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100">{$_('routing_transport_modes')}</h3>
+						<button type="button" on:click={resetTransitModes} disabled={transitModes.length === TRANSIT_MODES.length} class="rounded px-2 py-1 text-xs font-semibold text-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 disabled:opacity-50 dark:text-cyan-300">{$_('routing_modes_select_all')}</button>
+					</div>
+					<fieldset class="grid grid-cols-1 gap-2">
+						<legend class="sr-only">{$_('routing_transport_modes')}</legend>
+						{#each TRANSIT_MODES as mode}
+							<label class="flex min-w-0 items-center gap-2 rounded-lg border border-gray-200 bg-white p-2 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100">
+								<input type="checkbox" class="shrink-0 accent-cyan-700 dark:accent-cyan-400" checked={transitModes.includes(mode)} disabled={transitModes.length === 1 && transitModes.includes(mode)} on:change={() => toggleTransitMode(mode)} />
+								<span class="material-symbols-outlined shrink-0 text-lg" aria-hidden="true">{transitModeLabels[mode].icon}</span>
+								<span class="min-w-0 break-words">{$_(transitModeLabels[mode].label)}</span>
+							</label>
+						{/each}
+					</fieldset>
+					<p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{$_('routing_modes_help')}</p>
+				</div>
+			{/if}
+		</div>
 	</div>
 	<div class="mt-5 flex flex-col gap-3 pb-8" aria-label="Available routes">
 		{#if routingLoading && routes.length === 0}<span class="sr-only" role="status">Finding routes…</span>{/if}
