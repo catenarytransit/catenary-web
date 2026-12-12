@@ -1,4 +1,5 @@
 import type { Map } from 'maplibre-gl';
+import { localRailLayerMinZoom } from '../localRailZoom';
 
 import { custom_icons_category_to_layer_id } from '../../globalstores';
 
@@ -114,7 +115,7 @@ export function add_bunny_layer(map: Map, layerspercategory: any) {
 						//'icon-rotation-alignment': 'map',
 						'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.03, 13, 0.05]
 					},
-					minzoom: 6
+					minzoom: localRailLayerMinZoom(6)
 				},
 				layerspercategory.localrail.labeldots
 			);

@@ -1,4 +1,5 @@
 import { updateMap } from '../spruce_websocket';
+import { shouldRequestLocalRail } from './localRailZoom';
 import type {
 	BoundsInputPerLevel,
 	BoundsInputV3,
@@ -42,7 +43,7 @@ export function fetch_realtime_vehicle_locations(
 		categories_to_request.push('rail');
 	}
 
-	if (layersettings.localrail.visible && zoom >= 4) {
+	if (layersettings.localrail.visible && shouldRequestLocalRail(map.getZoom(), shortest_screen_width)) {
 		categories_to_request.push('metro');
 	}
 

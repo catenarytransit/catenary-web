@@ -1,4 +1,5 @@
 import type { Map } from 'maplibre-gl';
+import { localRailLayerMinZoom } from '../localRailZoom';
 import { get } from 'svelte/store';
 import { livedotscaling_store } from '../../fontscalingstores';
 import { map_pointer_store } from '../../globalstores';
@@ -689,7 +690,7 @@ export async function makeCircleLayers(map: Map, darkMode: boolean, layerspercat
 		id: layerspercategory.tram.livedots,
 		type: 'circle',
 		source: 'localrail',
-		minzoom: 4,
+		minzoom: localRailLayerMinZoom(4),
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 0], ['==', ['get', 'route_type'], 5]]],
 		paint: {
 			//['interpolate', ['linear'], ['zoom'], 6, 3, 8, 3, 10, 4, 11, 6, 16, 12],
@@ -743,7 +744,7 @@ export async function makeCircleLayers(map: Map, darkMode: boolean, layerspercat
 			'icon-offset': trambearingoffset,
 			'icon-size': trambearingiconsize
 		},
-		minzoom: 6
+		minzoom: localRailLayerMinZoom(6)
 	});
 
 	map.addLayer({
@@ -782,14 +783,14 @@ export async function makeCircleLayers(map: Map, darkMode: boolean, layerspercat
 			'icon-offset': trambearingoffset,
 			'icon-size': trambearingiconsize
 		},
-		minzoom: 5.5
+		minzoom: localRailLayerMinZoom(5.5)
 	});
 
 	map.addLayer({
 		id: layerspercategory.tram.labeldots,
 		type: 'symbol',
 		source: 'localrail',
-		minzoom: 8,
+		minzoom: localRailLayerMinZoom(8),
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 0], ['==', ['get', 'route_type'], 5]]],
 		layout: {
 			'text-field': ['get', 'maptag'],
@@ -822,7 +823,7 @@ export async function makeCircleLayers(map: Map, darkMode: boolean, layerspercat
 		id: layerspercategory.metro.livedots,
 		type: 'circle',
 		source: 'localrail',
-		minzoom: 4,
+		minzoom: localRailLayerMinZoom(4),
 		filter: ['all', ['==', ['get', 'route_type'], 1]],
 		paint: {
 			'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 3, 8, 3, 10, 4, 11, 6, 16, 12],
@@ -858,7 +859,7 @@ export async function makeCircleLayers(map: Map, darkMode: boolean, layerspercat
 			'icon-offset': railbearingoffset,
 			'icon-size': railbearingiconsize
 		},
-		minzoom: 4.5
+		minzoom: localRailLayerMinZoom(4.5)
 	});
 
 	map.addLayer({
@@ -883,14 +884,14 @@ export async function makeCircleLayers(map: Map, darkMode: boolean, layerspercat
 			'icon-offset': railbearingoffset,
 			'icon-size': railbearingiconsize
 		},
-		minzoom: 4.5
+		minzoom: localRailLayerMinZoom(4.5)
 	});
 
 	map.addLayer({
 		id: layerspercategory.metro.labeldots,
 		type: 'symbol',
 		source: 'localrail',
-		minzoom: 9,
+		minzoom: localRailLayerMinZoom(9),
 		filter: ['all', ['==', ['get', 'route_type'], 1]],
 		layout: {
 			'text-field': ['get', 'maptag'],
@@ -1293,7 +1294,7 @@ export async function makeTrajectoryCircleLayers(map: Map, darkMode: boolean) {
 		id: trajectory_layerspercategory.tram.livedots,
 		type: 'circle',
 		source: 'trajectory_localrail',
-		minzoom: 4,
+		minzoom: localRailLayerMinZoom(4),
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 0], ['==', ['get', 'route_type'], 5]]],
 		paint: {
 			'circle-radius': [
@@ -1345,7 +1346,7 @@ export async function makeTrajectoryCircleLayers(map: Map, darkMode: boolean) {
 			'icon-offset': trambearingoffset,
 			'icon-size': trambearingiconsize
 		},
-		minzoom: 6
+		minzoom: localRailLayerMinZoom(6)
 	});
 
 	map.addLayer({
@@ -1384,14 +1385,14 @@ export async function makeTrajectoryCircleLayers(map: Map, darkMode: boolean) {
 			'icon-offset': trambearingoffset,
 			'icon-size': trambearingiconsize
 		},
-		minzoom: 5.5
+		minzoom: localRailLayerMinZoom(5.5)
 	});
 
 	map.addLayer({
 		id: trajectory_layerspercategory.tram.labeldots,
 		type: 'symbol',
 		source: 'trajectory_localrail',
-		minzoom: 8,
+		minzoom: localRailLayerMinZoom(8),
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 0], ['==', ['get', 'route_type'], 5]]],
 		layout: {
 			'text-field': ['get', 'maptag'],
@@ -1415,7 +1416,7 @@ export async function makeTrajectoryCircleLayers(map: Map, darkMode: boolean) {
 		id: trajectory_layerspercategory.metro.livedots,
 		type: 'circle',
 		source: 'trajectory_localrail',
-		minzoom: 4,
+		minzoom: localRailLayerMinZoom(4),
 		filter: ['all', ['==', ['get', 'route_type'], 1]],
 		paint: {
 			'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 3, 8, 3, 10, 4, 11, 6, 16, 12],
@@ -1450,7 +1451,7 @@ export async function makeTrajectoryCircleLayers(map: Map, darkMode: boolean) {
 			'icon-offset': railbearingoffset,
 			'icon-size': railbearingiconsize
 		},
-		minzoom: 4.5
+		minzoom: localRailLayerMinZoom(4.5)
 	});
 
 	map.addLayer({
@@ -1475,14 +1476,14 @@ export async function makeTrajectoryCircleLayers(map: Map, darkMode: boolean) {
 			'icon-offset': railbearingoffset,
 			'icon-size': railbearingiconsize
 		},
-		minzoom: 4.5
+		minzoom: localRailLayerMinZoom(4.5)
 	});
 
 	map.addLayer({
 		id: trajectory_layerspercategory.metro.labeldots,
 		type: 'symbol',
 		source: 'trajectory_localrail',
-		minzoom: 9,
+		minzoom: localRailLayerMinZoom(9),
 		filter: ['all', ['==', ['get', 'route_type'], 1]],
 		layout: {
 			'text-field': ['get', 'maptag'],

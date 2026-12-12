@@ -13,6 +13,7 @@ import {
 	map_pointer_store
 } from '../../globalstores';
 import { determineDarkModeToBool } from '../determineDarkModeToBool';
+import { localRailLayerMinZoom } from '../localRailZoom';
 import { textColorOfMapLabels } from './addLiveDots';
 import { writable, get } from 'svelte/store';
 
@@ -526,7 +527,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'icon-offset': [0, 0]
 		},
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 1]]],
-		minzoom: 5
+		minzoom: localRailLayerMinZoom(5)
 	});
 
 	map.addLayer({
@@ -542,7 +543,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 11, 12, 13, 13, 15, 14],
 			'text-ignore-placement': ['step', ['zoom'], false, 10.5, true]
 		},
-		minzoom: 7,
+		minzoom: localRailLayerMinZoom(7),
 		paint: {
 			'text-color': ['get', 'text_color'],
 			//'text-color': ['get', 'color'],
@@ -572,7 +573,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'icon-offset': [0, 0]
 		},
 		filter: ['all', ['any', ['==', ['get', 'route_type'], 0]]],
-		minzoom: 5
+		minzoom: localRailLayerMinZoom(5)
 	});
 
 	map.addLayer({
@@ -588,7 +589,7 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 			'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 11, 12, 13, 13, 15, 14],
 			'text-ignore-placement': ['step', ['zoom'], false, 10.5, true]
 		},
-		minzoom: 7,
+		minzoom: localRailLayerMinZoom(7),
 		paint: {
 			'text-color': ['get', 'text_color'],
 			//'text-color': ['get', 'color'],

@@ -1,4 +1,5 @@
 import type { Map, GeoJSONSource } from 'maplibre-gl';
+import { shouldRequestLocalRail } from './localRailZoom';
 import { spruce_trajectory_data, subscribeTrajectories, unsubscribeTrajectories, pruneTrajectories } from '../spruce_websocket';
 import { getTrajectoryTimes, TRAJECTORY_GRACE_MS, TRAJECTORY_PRUNE_INTERVAL_MS } from '../trajectory_lifecycle';
 import type { AspenisedTrajectory, TrajectoryDataByChateau } from '$lib/types/backend/spruce';
@@ -154,7 +155,7 @@ export function fetch_trajectories(layersettings: Record<string, any>, map: Map)
 	if (layersettings.intercityrail?.visible && zoom >= 3) {
 		modes.push('rail');
 	}
-	if (layersettings.localrail?.visible && zoom >= 4) {
+	if (layersettings.localrail?.visible && shouldRequestLocalRail(map.getZoom())) {
 		modes.push('tram', 'subway', 'metro', 'funicular');
 	}
 	if (layersettings.other?.visible && zoom >= 3) {
