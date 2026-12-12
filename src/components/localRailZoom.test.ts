@@ -18,18 +18,20 @@ describe('local rail vehicle zoom policy', () => {
 		expect(localRailLayerMinZoom(9, 1080)).toBe(9);
 	});
 
-	it('preserves the existing request rounding and layer zooms on smaller screens', () => {
-		expect(shouldRequestLocalRail(3.49, 390)).toBe(false);
-		expect(shouldRequestLocalRail(3.5, 390)).toBe(true);
-		expect(shouldRequestLocalRail(4, 390)).toBe(true);
+	it('requests small-screen vehicles at exact zoom 5 and preserves layer zooms', () => {
+		expect(shouldRequestLocalRail(4, 390)).toBe(false);
+		expect(shouldRequestLocalRail(4.5, 390)).toBe(false);
+		expect(shouldRequestLocalRail(4.999, 390)).toBe(false);
+		expect(shouldRequestLocalRail(5, 390)).toBe(true);
+		expect(shouldRequestLocalRail(6, 390)).toBe(true);
 		for (const zoom of [4, 4.5, 5, 5.5, 6, 7, 8, 9]) {
 			expect(localRailLayerMinZoom(zoom, 390)).toBe(zoom);
 		}
 	});
 
 	it('uses the existing 768px physical-screen breakpoint', () => {
-		expect(shouldRequestLocalRail(4, 767)).toBe(true);
-		expect(shouldRequestLocalRail(4, 768)).toBe(false);
+		expect(shouldRequestLocalRail(5, 767)).toBe(true);
+		expect(shouldRequestLocalRail(5, 768)).toBe(false);
 		expect(localRailLayerMinZoom(4, 767)).toBe(4);
 		expect(localRailLayerMinZoom(4, 768)).toBe(7);
 	});
