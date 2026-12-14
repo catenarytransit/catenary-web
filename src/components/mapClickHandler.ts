@@ -1,4 +1,4 @@
-import { shapeRouteHits } from '$lib/features/map/layers/railSegments';
+import { shapeRouteHitsAtPoint } from '$lib/features/map/layers/railSegments';
 import { evacuationDetails, evacuationLabelSources, type EvacuationSource } from '$lib/features/map/layers/evacuationDetails';
 import { alertFeatureUrl, weatherSymbol } from '$lib/features/map/layers/floodAlerts';
 import * as maplibregl from 'maplibre-gl';
@@ -32,7 +32,9 @@ export function setup_click_handler(
 	setSidebarOpen: () => void
 ) {
 	// Precompute interactive layers array
-	map.on('click', (e) => {
+	let clickGeneration = 0;
+	map.on('click', async (e) => {
+		const generation = ++clickGeneration;
 		console.log('click');
 		var interactiveLayers = Object.values(layerspercategory)
 			.flatMap((category) => Object.values(category))
@@ -240,7 +242,9 @@ export function setup_click_handler(
 					x.layer.id === 'ferryshapes'
 			);
 
-			const selected_routes = shapeRouteHits(selected_routes_raw).map((hit) =>
+			const routeHits = await shapeRouteHitsAtPoint(selected_routes_raw, e.lngLat.lat, e.lngLat.lng, zoom);
+			if (generation !== clickGeneration) return;
+			const selected_routes = routeHits.map((hit) =>
 				new MapSelectionOption(new RouteMapSelector(
 					hit.chateau, hit.routeId, hit.color, hit.name, hit.textColor
 				))

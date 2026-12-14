@@ -3,7 +3,7 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { onMount } from 'svelte';
 	import { configureMapLibreWorkers } from '$lib/features/map/configureMapLibreWorkers';
-	import { shapeRouteHits, type ShapeRouteHit } from '$lib/features/map/layers/railSegments';
+	import { shapeRouteHitsAtPoint, type ShapeRouteHit } from '$lib/features/map/layers/railSegments';
 
 	let container: HTMLDivElement;
 	let zoom = 8;
@@ -66,11 +66,14 @@
 				};
 				featureCount = modeCounts.rail + modeCounts.metro + modeCounts.tram;
 			});
-			map.on('click', (event) => {
+			let clickGeneration = 0;
+			map.on('click', async (event) => {
+				const generation = ++clickGeneration;
 				const { x, y } = event.point;
-				selected = shapeRouteHits(map.queryRenderedFeatures(
+				const hits = await shapeRouteHitsAtPoint(map.queryRenderedFeatures(
 					[[x - 5, y - 5], [x + 5, y + 5]], { layers: segmentLayers }
-				));
+				), event.lngLat.lat, event.lngLat.lng, map.getZoom());
+				if (generation === clickGeneration) selected = hits;
 			});
 			map.on('mousemove', (event) => {
 				map.getCanvas().style.cursor = map.queryRenderedFeatures(event.point, { layers: segmentLayers }).length ? 'pointer' : '';

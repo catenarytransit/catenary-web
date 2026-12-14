@@ -58,3 +58,42 @@ export function shapeRouteHits(features: readonly { source: string; properties?:
 	}
 	return [...hits.values()];
 }
+
+/** Contracted geometry has no chain-wide route IDs. Resolve a tap against
+ * the exact attributed segments and keep ordinary tile-based hits intact. */
+export async function shapeRouteHitsAtPoint(
+	features: readonly { source: string; properties?: Record<string, unknown> | null }[],
+	latitude: number, longitude: number, zoom: number
+): Promise<ShapeRouteHit[]> {
+	const hits = shapeRouteHits(features);
+	const display = features.filter(f => f.properties?.geometry_type === 'display');
+	if (!display.length) return hits;
+	const rail = display.some(f => Number(f.properties?.route_type) === 2);
+	const local = display.some(f => [0, 1, 5, 7, 12].includes(Number(f.properties?.route_type)));
+	if (!rail && !local) return hits;
+	const allowed = new Set(display.map(f => JSON.stringify([f.properties?.chateau, Number(f.properties?.route_type)])));
+	const params = new URLSearchParams({
+		latitude: String(latitude), longitude: String(longitude), zoom: String(Math.max(4, Math.min(20, zoom))),
+		bus: 'false', local_rail: String(local), intercity_rail: String(rail), other: 'false', coach: 'false'
+	});
+	try {
+		const response = await fetch('https://birch.catenarymaps.org/routes_at_point?' + params, { signal: AbortSignal.timeout(2500) });
+		if (!response.ok) throw new Error('Rail route lookup HTTP ' + response.status);
+		const result: unknown = await response.json();
+		if (!Array.isArray(result)) return hits;
+		const seen = new Set(hits.map(h => JSON.stringify([h.chateau, h.routeId])));
+		for (const row of result) {
+			if (!row || typeof row.chateau !== 'string' || typeof row.route_id !== 'string' ||
+				!allowed.has(JSON.stringify([row.chateau, Number(row.route_type)]))) continue;
+			const key = JSON.stringify([row.chateau, row.route_id]);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			const color = typeof row.colour === 'string' && /^#?[0-9a-f]{6}$/i.test(row.colour) ? '#' + row.colour.replace(/^#/, '') : '#515152';
+			const textColor = typeof row.text_color === 'string' && /^#?[0-9a-f]{6}$/i.test(row.text_color) ? '#' + row.text_color.replace(/^#/, '') : '#ffffff';
+			hits.push({ chateau: row.chateau, routeId: row.route_id, name: typeof row.name === 'string' ? row.name : row.route_id, color, textColor });
+		}
+	} catch (error) {
+		console.warn('Rail corridor route lookup failed', error);
+	}
+	return hits;
+}
