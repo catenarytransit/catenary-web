@@ -24,7 +24,8 @@
 			zoom: 8,
 			minZoom: 0,
 			maxZoom: 22,
-			style: '/light-style.json'
+			style: '/light-style.json',
+			showTileBoundaries: true
 		});
 		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		map.on('load', () => {
