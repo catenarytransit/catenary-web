@@ -34,15 +34,10 @@ export function applyVehicleFilters(categoryvalues: Record<string, any>) {
 
 	let map = get(map_pointer_store);
 
-	let pointerfilter = ['all', ['!=', 0, ['get', 'bearing']], ['==', true, ['get', 'has_bearing']]];
-
-	let vehicle_filter = ['all'];
+	const vehicle_filter: any[] = ['all'];
 
 	if (showzombiebuses == false) {
-		vehicle_filter.push(['!=', '', ['get', 'trip_id']]);
-		vehicle_filter.push(['has', 'trip_id']);
-
-		pointerfilter.push(['==', true, ['get', 'has_bearing']]);
+		vehicle_filter.push(['!=', ['coalesce', ['get', 'trip_id'], ''], '']);
 	}
 
 	if (categoryvalues.livedots === 'tram') {
@@ -51,7 +46,6 @@ export function applyVehicleFilters(categoryvalues: Record<string, any>) {
 			['==', ['get', 'route_type'], 0],
 			['==', ['get', 'route_type'], 5]
 		];
-		pointerfilter.push(routeTypeFilter);
 		vehicle_filter.push(routeTypeFilter);
 	} else if (categoryvalues.livedots === 'metro') {
 		const routeTypeFilter = [
@@ -60,7 +54,6 @@ export function applyVehicleFilters(categoryvalues: Record<string, any>) {
 			['==', ['get', 'route_type'], 7],
 			['==', ['get', 'route_type'], 12]
 		];
-		pointerfilter.push(routeTypeFilter);
 		vehicle_filter.push(routeTypeFilter);
 	}
 
@@ -69,6 +62,13 @@ export function applyVehicleFilters(categoryvalues: Record<string, any>) {
 	if (additional_filter) {
 		vehicle_filter.push(additional_filter);
 	}
+
+	// Direction indicators must never outlive their corresponding vehicle marker.
+	const pointerfilter = [
+		...vehicle_filter,
+		['!=', 0, ['get', 'bearing']],
+		['==', true, ['get', 'has_bearing']]
+	];
 
 	if (map.getLayer(categoryvalues.livedots)) {
 		map?.setFilter(categoryvalues.pointing, pointerfilter);
