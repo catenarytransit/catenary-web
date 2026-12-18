@@ -13,7 +13,7 @@ const AGENCY_MAP: Record<string, AgencyInfo> = {
 	CH: { name: 'Chiltern Railways', icon: null },
 	VT: { name: 'Avanti West Coast', icon: null },
 	HT: { name: 'Hull Trains', icon: null },
-	GN: { name: 'Great Northern', icon: null },
+	GN: { name: 'Great Northern', icon: 'GN-logo.svg' },
 	TL: { name: 'Thameslink', icon: null },
 	LO: { name: 'London Overground', icon: 'uk-london-overground.svg' },
 	AW: { name: 'Transport for Wales', icon: null },
@@ -27,6 +27,7 @@ const AGENCY_MAP: Record<string, AgencyInfo> = {
 };
 
 const NAME_MAP: Record<string, AgencyInfo> = {
+	'great northern': AGENCY_MAP.GN,
 	gwr: { name: 'Great Western Railway', icon: 'GreaterWesternRailway.svg' },
 	'london overground': { name: 'London Overground', icon: 'uk-london-overground.svg' },
 	c2c: { name: 'c2c', icon: 'c2c_logo.svg' },
