@@ -362,6 +362,14 @@ describe('Edelweiss geometry and itinerary presentation', () => {
 		expect(narrow.reduce((a,b)=>a+b,0)).toBeCloseTo(100,8);
 		expect(narrow.every(n=>n>0)).toBe(true);
 	});
+	it('reserves space for a short National Rail segment’s train number and logo', () => {
+		const segments = [{duration:3600}, {duration:5,nationalRailTrainNumber:'1A23',nationalRailOperatorIcon:'GreaterWesternRailway.svg'}, {duration:3600}];
+		const percentages = allocateTimelinePercentages(segments,300);
+		expect(percentages[1]*3).toBeCloseTo(68,5);
+		expect(percentages.reduce((a,b)=>a+b,0)).toBeCloseTo(100,8);
+		const narrow = allocateTimelinePercentages(segments,40);
+		expect(narrow.reduce((a,b)=>a+b,0)).toBeCloseTo(100,8);
+	});
 	it('fits proportional durations into exactly the available width with short-leg minimums', () => {
 		const durations = [5, 5, 600, 20].map(duration=>({duration}));
 		const widths = allocateTimelinePercentages(durations,300,26);

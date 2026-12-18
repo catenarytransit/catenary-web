@@ -222,6 +222,9 @@ export interface ItinerarySegment {
 	badgeKind: 'standard' | 'mta' | 'ratp' | 'lametro' | 'sbahn' | 'sbb';
 	/** Line identifier for a network symbol, independent of the train number. */
 	badgeName?: string | null;
+	/** Individual National Rail train identifier and bundled operator logo for compact journey cards. */
+	nationalRailTrainNumber?: string | null;
+	nationalRailOperatorIcon?: string | null;
 	icon: TransitIcon;
 	coordinates: [number, number][];
 	/** Calculated from detailed OSR walking geometry; null if unavailable. */
@@ -534,16 +537,36 @@ function prefersTrainNumber(leg: EdelweissLeg): boolean {
 		isDbFernverkehr(leg);
 }
 
+function isOrdinaryNationalRailTrain(leg: EdelweissLeg): boolean {
+	return leg.chateau === 'nationalrailuk' && legTransitIcon(leg) === 'train' &&
+		!isNationalRailLineException(leg);
+}
+
+function nationalRailTrainNumber(leg: EdelweissLeg): string | null {
+	return isOrdinaryNationalRailTrain(leg) ? leg.tripShortName?.trim() || null : null;
+}
+
+function nationalRailOperatorIcon(leg: EdelweissLeg): string | null {
+	if (!isOrdinaryNationalRailTrain(leg)) return null;
+	return getAgencyInfo(nationalRailAgencyId(leg) || leg.routeShortName?.trim().toUpperCase(), leg.agencyName)?.icon ??
+		getAgencyInfo(leg.agencyName?.trim().toUpperCase(), leg.agencyName)?.icon ?? null;
+}
+
 export function routeLabel(leg: EdelweissLeg): string | null {
 	const name = lineName(leg);
 	const tripName = leg.tripShortName?.trim() || null;
+	// Named National Rail rapid-transit lines never fall back to individual train numbers.
+	if (leg.chateau === 'nationalrailuk' && isNationalRailLineException(leg)) {
+		return name || cleanRouteName(leg.agencyName) || cleanRouteName(leg.routeId) ||
+			getAgencyInfo(nationalRailAgencyId(leg))?.name || null;
+	}
 	if (legTransitIcon(leg) === 'train') {
 		// Swiss previews identify the line rather than the individual train number.
 		if (['schweiz', 'ch'].includes(leg.chateau ?? '')) {
 			return leg.routeShortName?.trim() || null;
 		}
 		// UK National Rail services identify the operator, except named urban rail lines.
-		if (leg.chateau === 'nationalrailuk' && !isNationalRailLineException(leg)) {
+		if (isOrdinaryNationalRailTrain(leg)) {
 			const agencyName = leg.agencyName?.trim();
 			return getAgencyInfo(agencyName?.toUpperCase(), agencyName)?.name || agencyName ||
 				getAgencyInfo(nationalRailAgencyId(leg) || leg.routeShortName?.trim().toUpperCase(), leg.routeShortName)?.name || tripName || name;
@@ -562,7 +585,7 @@ export function routeDetailLabel(leg: EdelweissLeg): string | null {
 	if (leg.chateau !== 'nationalrailuk' || legTransitIcon(leg) !== 'train') return leg.routeLongName ?? null;
 	const badge = routeLabel(leg);
 	const labels = [
-		!isNationalRailLineException(leg) ? leg.tripShortName?.trim() : null,
+		nationalRailTrainNumber(leg),
 		leg.routeLongName?.trim()
 	];
 	return [...new Set(labels.filter(label => label && label !== badge))].join(' · ') || null;
@@ -611,6 +634,12 @@ function legDurationSeconds(leg: EdelweissLeg): number {
 	return Math.max(1, Number.isFinite(leg.duration) ? leg.duration as number : 1);
 }
 
+export function journeySegmentLabel(segment: ItinerarySegment): string {
+	const route = segment.routeName || segment.mode;
+	return segment.nationalRailTrainNumber && segment.nationalRailTrainNumber !== route
+		? `${route} · ${segment.nationalRailTrainNumber}` : route;
+}
+
 export function itinerarySegments(itinerary: EdelweissItinerary): ItinerarySegment[] {
 	const transitIndices = itinerary.legs.flatMap((leg, index) => isStreetLeg(leg.mode) ? [] : [index]);
 	const firstTransit = transitIndices[0] ?? -1;
@@ -625,6 +654,8 @@ export function itinerarySegments(itinerary: EdelweissItinerary): ItinerarySegme
 		textColor: routeTextColor(leg.routeTextColor, routeColor(leg.routeColor)),
 		badgeKind: routeBadgeKind(leg),
 		badgeName: lineName(leg),
+		nationalRailTrainNumber: nationalRailTrainNumber(leg),
+		nationalRailOperatorIcon: nationalRailOperatorIcon(leg),
 		icon: isStreetLeg(leg.mode) ? null : legTransitIcon(leg),
 		duration: legDurationSeconds(leg),
 		coordinates: legCoordinates(leg),
@@ -705,7 +736,7 @@ export function itineraryDisplaySegments(itinerary: EdelweissItinerary): Itinera
  * many-leg trips, so the combined widths never exceed the container.
  */
 export function allocateTimelinePercentages(
-	segments: ReadonlyArray<Pick<ItinerarySegment, 'duration'> & Partial<Pick<ItinerarySegment, 'transfer'>>>,
+	segments: ReadonlyArray<Pick<ItinerarySegment, 'duration'> & Partial<Pick<ItinerarySegment, 'transfer' | 'nationalRailTrainNumber' | 'nationalRailOperatorIcon'>>>,
 	containerWidth: number,
 	minimumWidth = 26,
 	transferMinimumWidth = 16
@@ -715,7 +746,8 @@ export function allocateTimelinePercentages(
 	const width = Number.isFinite(containerWidth) && containerWidth > 0 ? containerWidth : 320;
 	const weights = segments.map(s => Number.isFinite(s.duration) && s.duration > 0 ? s.duration : 1);
 	const minimums = segments.map(s =>
-		Math.max(0, s.transfer ? transferMinimumWidth : minimumWidth));
+		Math.max(0, s.transfer ? transferMinimumWidth : minimumWidth,
+			s.nationalRailTrainNumber ? (s.nationalRailOperatorIcon ? 68 : 48) : 0));
 	const minimumTotal = minimums.reduce((sum, value) => sum + value, 0);
 	// On narrow cards, scale all minimums together rather than overflowing horizontally.
 	const floors = minimumTotal > width

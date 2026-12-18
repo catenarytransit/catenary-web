@@ -61,6 +61,26 @@ describe('trip info link', () => {
 		expect(html).toContain('Grand Central');
 		expect(html).toContain('1A23 · London to York');
 	});
+	it('shows the train number and operator logo in both journey previews and the summary, as well as the number in details', () => {
+		const connection = {...leg,mode:'RAIL',chateau:'nationalrailuk',agencyId:'GW',
+			agencyName:'Great Western Railway',routeLongName:'London to Bristol',tripShortName:'1A23'};
+		const itinerary = {startTime:leg.startTime!,endTime:leg.endTime!,legs:[connection]};
+		for (const summary of [false,true]) {
+			const html = render(JourneyPreviewTimeline,{props:{itinerary,summary}}).body;
+			expect(html).toContain('>1A23</span>');
+			expect(html).toContain('/agencyicons/GreaterWesternRailway.svg');
+			expect(html).toContain('Great Western Railway · 1A23');
+		}
+		const html = details(connection);
+		expect(html).toContain('1A23 · London to Bristol');
+		expect(html).toContain('Great Western Railway');
+	});
+	it.each([['LO','Windrush Line'],['XR','Elizabeth Line']])('omits the %s train number from summary and expanded details', (agencyId, routeLongName) => {
+		const html = details({...leg,mode:'RAIL',chateau:'nationalrailuk',agencyId,
+			routeLongName,tripShortName:'1A23'});
+		expect(html).toContain(routeLongName);
+		expect(html).not.toContain('1A23');
+	});
 	it('renders the London Overground line even when the short name is absent', () => {
 		const html = details({...leg,mode:'RAIL',chateau:'nationalrailuk',agencyId:'LO',
 			routeId:'LO-WINDRUSH',routeLongName:'Windrush Line',tripShortName:'1A23'});
