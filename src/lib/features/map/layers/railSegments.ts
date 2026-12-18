@@ -34,6 +34,11 @@ export function parseShapeRoutes(value: unknown): string[] {
 	return result;
 }
 
+function corridorName(value: unknown, id: string): string {
+	const name = typeof value === 'string' ? value.trim() : '';
+	return name && name !== id ? name : 'Rail';
+}
+
 export function shapeRouteHits(features: readonly { source: string; properties?: Record<string, unknown> | null }[]): ShapeRouteHit[] {
 	const hits = new Map<string, ShapeRouteHit>();
 	for (const feature of features) {
@@ -49,8 +54,7 @@ export function shapeRouteHits(features: readonly { source: string; properties?:
 			hits.set(key, {
 				chateau: p.chateau,
 				routeId,
-				// Operator segments have a shared label, so distinguish choices by ID.
-				name: routeIds.length > 1 ? `${label} · ${routeId}` : label,
+				name: consolidated ? corridorName(label, routeId) : routeIds.length > 1 ? `${label} · ${routeId}` : label,
 				color: typeof p.color === 'string' && /^[0-9a-f]{6}$/i.test(p.color) ? '#' + p.color : '#515152',
 				textColor: typeof p.text_color === 'string' && /^[0-9a-f]{6}$/i.test(p.text_color) ? '#' + p.text_color : '#ffffff'
 			});
@@ -99,11 +103,10 @@ export async function resolveShapeRouteHits(
 			const rows = await response.json();
 			for (const row of rows) {
 				if (!row || typeof row.chateau !== 'string' || typeof row.route_id !== 'string' || !row.route_id) continue;
-				const name = typeof row.name === 'string' && row.name ? row.name : row.route_id;
 				hits.set(JSON.stringify([row.chateau, row.route_id]), {
 					chateau: row.chateau,
 					routeId: row.route_id,
-					name: rows.length > 1 && name !== row.route_id ? name + ' · ' + row.route_id : name,
+					name: corridorName(row.name, row.route_id),
 					color: routeColor(row.color, '#515152'),
 					textColor: routeColor(row.text_color, '#ffffff')
 				});
