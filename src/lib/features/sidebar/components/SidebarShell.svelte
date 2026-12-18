@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { data_stack_store, usunits_store } from '$root/globalstores';
+	import { data_stack_store, loadingRouteSignal, usunits_store } from '$root/globalstores';
 	import SidebarContent from './SidebarContent.svelte';
 	import type { SidebarController } from '../controller/createSidebarController';
 
@@ -41,9 +41,38 @@
 		<div class="mx-auto rounded-lg bg-sky-500 px-8 py-1 dark:bg-sky-400"></div>
 	</div>
 
+	{#if $loadingRouteSignal}
+		<div role="status" class="flex shrink-0 items-center gap-1 px-4 py-3 md:mt-12">
+			<span class="mr-1">Loading routes</span>
+			{#each [0, 120, 240] as delay}
+				<span aria-hidden="true" class="route-dot" style:animation-delay={delay + 'ms'}></span>
+			{/each}
+		</div>
+	{/if}
+
 	<SidebarContent
 		usunits={$usunits_store}
 		latest_item_on_stack={latestItem}
 		{darkMode}
 	/>
 </aside>
+
+<style>
+	.route-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.route-dot {
+			animation: route-bounce 800ms ease-in-out infinite;
+		}
+	}
+
+	@keyframes route-bounce {
+		0%, 50%, 100% { transform: translateY(0); }
+		25% { transform: translateY(-4px); }
+	}
+</style>
