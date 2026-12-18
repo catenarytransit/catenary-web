@@ -40,8 +40,51 @@ describe('trip info link', () => {
 		expect(details(connection)).not.toContain('Restored middle stop');
 		expect(details(connection, { 0: true })).toContain('Restored middle stop');
 	});
-	it('does not offer an unidentified trip', () => {
-		expect(details({ ...leg, tripId: null })).not.toContain('Trip info');
+	it('keeps Trip info enabled without optional segment metadata or service date', () => {
+		for (const incomplete of [{tripStartDate:null}, {from:null}, {to:null}, {startTime:undefined}]) {
+			const html = details({...leg,...incomplete});
+			expect(html).toContain('Trip info');
+			expect(html).not.toContain('missing trip identifier');
+		}
+	});
+	it('shows a disabled Trip info button with an explanation when the trip cannot be identified', () => {
+		const html = details({ ...leg, tripId: null });
+		expect(html).toContain('Trip info');
+		expect(html).toMatch(/<button[^>]*disabled[^>]*title="Trip information unavailable: missing trip identifier"/);
+	});
+	it('does not display Trip info for walking or cycling connections', () => {
+		for (const mode of ['WALK','BIKE']) expect(details({...leg,mode})).not.toContain('Trip info');
+	});
+	it('renders the National Rail operator and train number in the expanded connection', () => {
+		const html = details({...leg,mode:'RAIL',chateau:'nationalrailuk',agencyName:'Grand Central',
+			routeLongName:'London to York',tripShortName:'1A23'});
+		expect(html).toContain('Grand Central');
+		expect(html).toContain('1A23 · London to York');
+	});
+	it('shows the train number and operator logo in both journey previews and the summary, as well as the number in details', () => {
+		const connection = {...leg,mode:'RAIL',chateau:'nationalrailuk',agencyId:'GW',
+			agencyName:'Great Western Railway',routeLongName:'London to Bristol',tripShortName:'1A23'};
+		const itinerary = {startTime:leg.startTime!,endTime:leg.endTime!,legs:[connection]};
+		for (const summary of [false,true]) {
+			const html = render(JourneyPreviewTimeline,{props:{itinerary,summary}}).body;
+			expect(html).toContain('>1A23</span>');
+			expect(html).toContain('/agencyicons/GreaterWesternRailway.svg');
+			expect(html).toContain('Great Western Railway · 1A23');
+		}
+		const html = details(connection);
+		expect(html).toContain('1A23 · London to Bristol');
+		expect(html).toContain('Great Western Railway');
+	});
+	it.each([['LO','Windrush Line'],['XR','Elizabeth Line']])('omits the %s train number from summary and expanded details', (agencyId, routeLongName) => {
+		const html = details({...leg,mode:'RAIL',chateau:'nationalrailuk',agencyId,
+			routeLongName,tripShortName:'1A23'});
+		expect(html).toContain(routeLongName);
+		expect(html).not.toContain('1A23');
+	});
+	it('renders the London Overground line even when the short name is absent', () => {
+		const html = details({...leg,mode:'RAIL',chateau:'nationalrailuk',agencyId:'LO',
+			routeId:'LO-WINDRUSH',routeLongName:'Windrush Line',tripShortName:'1A23'});
+		expect(html).toContain('Windrush Line');
 	});
 });
 

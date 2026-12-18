@@ -14,7 +14,7 @@ const AGENCY_MAP: Record<string, AgencyInfo> = {
 	VT: { name: 'Avanti West Coast', icon: null },
 	HT: { name: 'Hull Trains', icon: null },
 	GN: { name: 'Great Northern', icon: null },
-	TL: { name: 'Thameslink', icon: null },
+	TL: { name: 'Thameslink', icon: 'ThamesLink.svg' },
 	LO: { name: 'London Overground', icon: 'uk-london-overground.svg' },
 	AW: { name: 'Transport for Wales', icon: null },
 	SR: { name: 'ScotRail', icon: null },
@@ -40,8 +40,9 @@ export function getAgencyInfo(
 	if (agencyId && AGENCY_MAP[agencyId]) {
 		return AGENCY_MAP[agencyId];
 	}
-	if (agencyName && NAME_MAP[agencyName.trim().toLowerCase()]) {
-		return NAME_MAP[agencyName.trim().toLowerCase()];
+	const name = agencyName?.trim().toLowerCase();
+	if (name) {
+		return NAME_MAP[name] ?? Object.values(AGENCY_MAP).find(agency => agency.name.toLowerCase() === name) ?? null;
 	}
 	return null;
 }

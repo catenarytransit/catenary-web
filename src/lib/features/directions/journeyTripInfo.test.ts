@@ -66,9 +66,19 @@ describe('journey trip info', () => {
 		).toBeNull();
 		expect(resolveJourneySegment(stops)).toBeNull();
 	});
-	it('hides trip info when the backend cannot identify the trip instance', () => {
-		expect(singleTripForLeg({ ...leg, tripStartDate: null })).toBeNull();
+	it('opens the trip without a service date instead of inventing one', () => {
+		expect(singleTripForLeg({ ...leg, tripStartDate: null })?.start_date).toBeNull();
+	});
+	it('opens the full trip when segment endpoints or times are missing', () => {
+		for (const incomplete of [{from:null}, {to:null}, {startTime:undefined}, {endTime:'invalid'}]) {
+			const trip = singleTripForLeg({...leg,...incomplete});
+			expect(trip?.trip_id).toBe('loop');
+			expect(trip?.journeySegment).toBeNull();
+		}
+	});
+	it('does not construct an unidentified trip', () => {
 		expect(singleTripForLeg({ ...leg, tripId: null })).toBeNull();
+		expect(singleTripForLeg({ ...leg, chateau: null })).toBeNull();
 	});
 	it('round trips segment context through a shared URL and rejects invalid input', () => {
 		expect(parseJourneyTripSegment(JSON.stringify(segment))).toEqual(segment);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ItinerarySegment } from '$lib/features/directions/edelweiss';
+	import { journeySegmentLabel, type ItinerarySegment } from '$lib/features/directions/edelweiss';
 	import MtaBullet from '$components/mtabullet.svelte';
 	import RatpBullet from '$components/ratpbullet.svelte';
 	import SbbLogo from '$components/SbbLogo.svelte';
@@ -17,7 +17,19 @@
 	}
 </script>
 
-{#if segment.badgeName && segment.badgeKind === 'mta'}
+{#if compact && segment.nationalRailTrainNumber}
+	<span class="inline-flex min-w-0 max-w-full items-center gap-1 overflow-hidden" title={journeySegmentLabel(segment)}>
+		<span class="shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-semibold leading-none" style:background-color={segment.color} style:color={segment.textColor}>{segment.nationalRailTrainNumber}</span>
+		{#if segment.nationalRailOperatorIcon}
+			<img class={`h-3 w-auto max-w-[26px] shrink-0 object-contain ${segment.nationalRailOperatorIcon === 'GreaterWesternRailway.svg' ? 'dark:hidden' : ''}`} src={`/agencyicons/${segment.nationalRailOperatorIcon}`} alt={segment.routeName || 'Train operator'} />
+			{#if segment.nationalRailOperatorIcon === 'GreaterWesternRailway.svg'}
+				<img class="hidden h-3 w-auto max-w-[26px] shrink-0 object-contain dark:inline-block" src="/agencyicons/GreaterWesternRailwayBrighter.svg" alt={segment.routeName || 'Train operator'} />
+			{/if}
+		{:else if segment.routeName && segment.routeName !== segment.nationalRailTrainNumber}
+			<span use:fadeWhenClipped class="compact-fade min-w-0 text-xs font-medium">{segment.routeName}</span>
+		{/if}
+	</span>
+{:else if segment.badgeName && segment.badgeKind === 'mta'}
 	<MtaBullet route_short_name={segment.badgeName} matchTextHeight={true} />
 {:else if segment.badgeName && segment.badgeKind === 'lametro'}
 	<img class="inline-block h-[1.1em] w-[1.1em] shrink-0" src={`/lametro/LACMTA_Circle_${segment.badgeName.toUpperCase()}_Line.svg`} alt={`LA Metro ${segment.badgeName} Line`} />

@@ -17,6 +17,7 @@ import {
     transitIcon,
     legTransitIcon,
     routeLabel,
+    routeDetailLabel,
     resolveDepartureUnixSeconds,
     queryEdelweiss,
     streetRoutingRequest,
@@ -361,6 +362,14 @@ describe('Edelweiss geometry and itinerary presentation', () => {
 		expect(narrow.reduce((a,b)=>a+b,0)).toBeCloseTo(100,8);
 		expect(narrow.every(n=>n>0)).toBe(true);
 	});
+	it('reserves space for a short National Rail segment’s train number and logo', () => {
+		const segments = [{duration:3600}, {duration:5,nationalRailTrainNumber:'1A23',nationalRailOperatorIcon:'GreaterWesternRailway.svg'}, {duration:3600}];
+		const percentages = allocateTimelinePercentages(segments,300);
+		expect(percentages[1]*3).toBeCloseTo(68,5);
+		expect(percentages.reduce((a,b)=>a+b,0)).toBeCloseTo(100,8);
+		const narrow = allocateTimelinePercentages(segments,40);
+		expect(narrow.reduce((a,b)=>a+b,0)).toBeCloseTo(100,8);
+	});
 	it('fits proportional durations into exactly the available width with short-leg minimums', () => {
 		const durations = [5, 5, 600, 20].map(duration=>({duration}));
 		const widths = allocateTimelinePercentages(durations,300,26);
@@ -438,15 +447,33 @@ describe('Edelweiss geometry and itinerary presentation', () => {
 		expect(routeLabel({mode:'RAIL',chateau:'deutschland',routeShortName:'ICE',tripShortName:'123'})).toBe('ICE');
 		expect(routeLabel({mode:'RAIL',chateau:'deutschland',agencyId:'12681',routeShortName:'ICE'})).toBe('ICE');
 	});
-	it('preserves UK National Rail train numbers and urban rail line exceptions', () => {
-		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeShortName:'GWR',tripShortName:'1A23'})).toBe('1A23');
-		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeShortName:'GWR'})).toBeNull();
+	it('shows UK National Rail operators and preserves urban rail line exceptions', () => {
+		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeShortName:'GWR',tripShortName:'1A23'})).toBe('Great Western Railway');
+		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeShortName:'GWR'})).toBe('Great Western Railway');
 		for (const agencyId of ['TW','ME','LO','XR','HX']) {
 			const leg = {mode:'RAIL',chateau:'nationalrailuk',agencyId,routeShortName:'Urban rail',tripShortName:'1A23'};
 			expect(routeLabel(leg)).toBe('Urban rail');
 		}
 		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeShortName:'LO-OVERGROUND',tripShortName:'1A23'})).toBe('LO-OVERGROUND');
-		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeShortName:'GWR',agencyId:'GW',tripShortName:'1A23'})).toBe('1A23');
+		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeShortName:'GWR',agencyId:'GW',tripShortName:'1A23'})).toBe('Great Western Railway');
+	});
+	it('uses the supplied operator name rather than the generated origin-to-destination route', () => {
+		const leg = {mode:'RAIL',chateau:'nationalrailuk',agencyId:'GC',agencyName:'Grand Central',
+			routeId:'GC_LONDON',routeLongName:'London to York',tripShortName:'1A23'};
+		expect(routeLabel(leg)).toBe('Grand Central');
+		expect(itinerarySegments({...itinerary,legs:[leg]})[0].routeName).toBe('Grand Central');
+		expect(itineraryDisplaySegments({...itinerary,legs:[leg]})[0].routeName).toBe('Grand Central');
+		expect(routeDetailLabel(leg)).toBe('1A23 · London to York');
+		expect(routeLabel({...leg,agencyName:null,agencyId:null,routeId:'GW_PADDINGTON'})).toBe('Great Western Railway');
+	});
+	it.each(['Lioness','Mildmay','Windrush','Weaver','Suffragette','Liberty'])('shows the Overground %s line', name => {
+		const leg = {mode:'RAIL',chateau:'nationalrailuk',agencyId:'LO',agencyName:'London Overground',
+			routeId:'LO-'+name.toUpperCase(),routeShortName:null,routeLongName:name+' Line',tripShortName:'1A23'};
+		expect(routeLabel(leg)).toBe(name);
+		expect(itineraryDisplaySegments({...itinerary,legs:[leg]})[0].routeName).toBe(name);
+		expect(routeLabel({...leg,agencyId:null,agencyName:null,routeLongName:null})).toBe(name);
+		expect(routeLabel({...leg,agencyId:null,agencyName:null,routeId:null})).toBe(name);
+		expect(routeLabel({...leg,routeShortName:'London Overground'})).toBe(name);
 	});
 	it('recognizes LA Metro symbols only for its tram and metro lines', () => {
 		for (const line of ['A','B','C','D','E','K']) {
@@ -493,12 +520,12 @@ describe('Edelweiss geometry and itinerary presentation', () => {
 	it('prefers train identifiers across rail aliases and GTFS type fallbacks', () => {
 		for (const leg of [{mode:'COMMUTER_RAIL'}, {mode:'INTERCITY_RAIL'}, {mode:'TRANSIT',routeType:2}]) {
 			expect(routeLabel({...leg,routeShortName:'Regional Line',tripShortName:' 123 '})).toBe('123');
-			expect(routeLabel({...leg,chateau:'nationalrailuk',routeLongName:'Great Western Railway',routeId:'GW-1'})).toBeNull();
+			expect(routeLabel({...leg,chateau:'nationalrailuk',routeLongName:'Great Western Railway',routeId:'GW-1'})).toBe('Great Western Railway');
 		}
 		expect(routeLabel({mode:'RAIL',routeShortName:'RE1',tripShortName:' '})).toBe('RE1');
 	});
 	it('preserves the established UK urban rail route-name exceptions', () => {
-		for (const name of ['TW-METRO','ME-WIRRAL','LO-MILDMAY','XR-ELIZABETH','HX-HEATHROW','London Overground']) {
+		for (const name of ['TW-METRO','ME-WIRRAL','XR-ELIZABETH','HX-HEATHROW','London Overground']) {
 			expect(routeLabel({mode:'TRAIN',chateau:'nationalrailuk',routeShortName:name,tripShortName:'1A23'})).toBe(name);
 		}
 		expect(routeLabel({mode:'RAIL',chateau:'nationalrailuk',routeLongName:'Elizabeth Line',tripShortName:'123'})).toBe('Elizabeth');
