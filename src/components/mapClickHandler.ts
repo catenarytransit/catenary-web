@@ -1,4 +1,4 @@
-import { shapeRouteHits } from '$lib/features/map/layers/railSegments';
+import { resolveShapeRouteHits } from '$lib/features/map/layers/railSegments';
 import { evacuationDetails, evacuationLabelSources, type EvacuationSource } from '$lib/features/map/layers/evacuationDetails';
 import { alertFeatureUrl, weatherSymbol } from '$lib/features/map/layers/floodAlerts';
 import * as maplibregl from 'maplibre-gl';
@@ -32,7 +32,12 @@ export function setup_click_handler(
 	setSidebarOpen: () => void
 ) {
 	// Precompute interactive layers array
-	map.on('click', (e) => {
+	let activeClick: AbortController | undefined;
+	map.on('remove', () => activeClick?.abort());
+	map.on('click', async (e) => {
+		activeClick?.abort();
+		const click = new AbortController();
+		activeClick = click;
 		console.log('click');
 		var interactiveLayers = Object.values(layerspercategory)
 			.flatMap((category) => Object.values(category))
@@ -240,7 +245,12 @@ export function setup_click_handler(
 					x.layer.id === 'ferryshapes'
 			);
 
-			const selected_routes = shapeRouteHits(selected_routes_raw).map((hit) =>
+			const routeHits = await resolveShapeRouteHits(
+				selected_routes_raw,
+				AbortSignal.any([click.signal, AbortSignal.timeout(3500)])
+			);
+			if (click.signal.aborted) return;
+			const selected_routes = routeHits.map((hit) =>
 				new MapSelectionOption(new RouteMapSelector(
 					hit.chateau, hit.routeId, hit.color, hit.name, hit.textColor
 				))
