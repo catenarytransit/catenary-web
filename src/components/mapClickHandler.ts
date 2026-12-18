@@ -4,7 +4,7 @@ import { alertFeatureUrl, weatherSymbol } from '$lib/features/map/layers/floodAl
 import * as maplibregl from 'maplibre-gl';
 import type { Writable } from 'svelte/store';
 import { writable, get } from 'svelte/store';
-import { data_stack_store, on_sidebar_trigger_store } from '../globalstores';
+import { data_stack_store, loadingRouteSignal, on_sidebar_trigger_store } from '../globalstores';
 import { decodeOpenMapTilesPoiId } from '$lib/features/osm/osmPoiId';
 import { recordOsmItemVisit } from '$lib/features/search/state/stationHistory';
 import { dispatchDirectionsMapSelection, type DirectionsLocation } from '$lib/features/search/state/directionsSearch';
@@ -25,28 +25,6 @@ import {
 	OsmStationStack,
 	OsmSearchResultStack
 } from './stackenum';
-
-function routeLoadingMarker(map: maplibregl.Map, point: maplibregl.LngLat) {
-	const badge = document.createElement('div');
-	badge.setAttribute('role', 'status');
-	badge.setAttribute('aria-label', 'Loading routes');
-	badge.style.cssText = 'display:flex;gap:4px;padding:10px 12px;border-radius:20px;background:#172033;box-shadow:0 2px 8px #0004;pointer-events:none';
-	const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-	for (let i = 0; i < 3; i++) {
-		const dot = document.createElement('span');
-		dot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:white';
-		badge.append(dot);
-		if (animate) {
-			dot.animate(
-				[{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)', offset: 0.25 },
-					{ transform: 'translateY(0)', offset: 0.5 }, { transform: 'translateY(0)' }],
-				{ duration: 800, delay: i * 120, iterations: Infinity, easing: 'ease-in-out' }
-			);
-		}
-	}
-	return new maplibregl.Marker({ element: badge, anchor: 'bottom', offset: [0, -12] })
-		.setLngLat(point).addTo(map);
-}
 
 export function setup_click_handler(
 	map: maplibregl.Map,
@@ -268,15 +246,15 @@ export function setup_click_handler(
 			);
 
 			const signal = AbortSignal.any([click.signal, AbortSignal.timeout(3500)]);
-			let marker: maplibregl.Marker | undefined;
-			// Inline memberships resolve before the delay, avoiding a flash on local clicks.
+			// Inline memberships resolve before the sidebar needs to open.
 			const timer = window.setTimeout(() => {
-				if (!signal.aborted) marker = routeLoadingMarker(map, e.lngLat);
+				if (signal.aborted) return;
+				loadingRouteSignal.set(signal);
+				setSidebarOpen();
 			}, 120);
 			const clearLoading = () => {
 				window.clearTimeout(timer);
-				marker?.remove();
-				marker = undefined;
+				loadingRouteSignal.update(current => current === signal ? null : current);
 			};
 			signal.addEventListener('abort', clearLoading, { once: true });
 			const routeHits = await resolveShapeRouteHits(selected_routes_raw, signal).finally(() => {
