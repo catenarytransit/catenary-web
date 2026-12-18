@@ -44,6 +44,7 @@ export const data_stack_store: Writable<StackInterface[]> = {
 		});
 	}
 };
+export const loadingRouteSignal = writable<AbortSignal | null>(null);
 export const on_sidebar_trigger_store = writable(0);
 export const clock_skew_store = writable<number | null>(null);
 
