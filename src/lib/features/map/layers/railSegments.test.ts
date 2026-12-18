@@ -12,7 +12,7 @@ describe('rail segments', () => {
 		const props = { chateau: 'nationalrailuk', routes: '{GW_A,GW_B}', route_label: 'Great Western Railway', color: '0a493e', text_color: 'ffffff', segment_id: 'hash' };
 		const hits = shapeRouteHits([{source:'railsegments',properties:props},{source:'railsegments',properties:props}]);
 		expect(hits.map(h => h.routeId)).toEqual(['GW_A','GW_B']);
-		expect(hits[0].name).toContain('GW_A');
+		expect(hits.map(h => h.name)).toEqual(['Great Western Railway', 'Great Western Railway']);
 		expect(hits[0].color).toBe('#0a493e');
 	});
 	it('uses the explicit named line ID rather than the synthetic segment ID', () => {
@@ -39,6 +39,13 @@ describe('deferred rail memberships', () => {
 	};
 	const slim = { source: 'intercityrailshapes', properties };
 	const full = { ...slim, properties: { ...properties, routes: '["IC"]' } };
+	it('keeps IDs only for navigation when resolving multiple corridors', async () => {
+		const id = 'FR:Line::85c9b33c-99d6-4eb1-9be9-9ace0179c60d:';
+		const hits = await resolveShapeRouteHits([slim], new AbortController().signal,
+			async () => Response.json([{ chateau: 'fr', route_id: id, name: 'P33' },
+				{ chateau: 'fr', route_id: 'opaque', name: 'opaque' }]));
+		expect(hits.map(h => [h.routeId, h.name])).toEqual([[id, 'P33'], ['opaque', 'Rail']]);
+	});
 	it('looks up each segment once and merges inline hits', async () => {
 		const bodies: unknown[] = [];
 		const hits = await resolveShapeRouteHits([full, slim, slim], new AbortController().signal,
