@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseShapeRoutes, shapeRouteHits } from './railSegments';
+import { parseShapeRoutes, shapeRouteHits, resolveShapeRouteHits } from './railSegments';
 
 describe('rail segments', () => {
 	it('decodes memberships without breaking quoted IDs', () => {
@@ -29,5 +29,36 @@ describe('rail segments', () => {
 			{ source: 'intercityrailshapes', properties: { chateau: 'a', geometry_type: 'original', routes: '["r1","r2"]' } }
 		]);
 		expect(hits.map(h => h.routeId)).toEqual(['metro','r1','r2']);
+	});
+});
+
+describe('deferred rail memberships', () => {
+	const properties = {
+		onestop_feed_id: 'f-sncb', chateau: 'sncb', group_id: 'SNCB', segment_id: 'a'.repeat(64),
+		geometry_type: 'segment', scope: 'operator_map', route_type: 2
+	};
+	const slim = { source: 'intercityrailshapes', properties };
+	const full = { ...slim, properties: { ...properties, routes: '["IC"]' } };
+	it('looks up each segment once and merges inline hits', async () => {
+		const bodies: unknown[] = [];
+		const hits = await resolveShapeRouteHits([full, slim, slim], new AbortController().signal,
+			async (_, init) => {
+				bodies.push(JSON.parse(String(init?.body)));
+				return Response.json([{ chateau: 'sncb', route_id: 'IC' },
+					{ chateau: 'sncb', route_id: 'L', name: 'Local', color: 'abcdef' }]);
+			});
+		expect(bodies).toEqual([[{ onestop_feed_id: 'f-sncb', chateau: 'sncb',
+			group_id: 'SNCB', segment_id: properties.segment_id }]]);
+		expect(hits.map(h => h.routeId)).toEqual(['IC', 'L']);
+		expect(hits[1].color).toBe('#abcdef');
+	});
+	it('keeps full tiles local and ignores cancelled lookups', async () => {
+		let calls = 0;
+		const request = async () => { calls++; return Response.json([]); };
+		const c = new AbortController();
+		expect(await resolveShapeRouteHits([full], c.signal, request)).toHaveLength(1);
+		c.abort();
+		expect(await resolveShapeRouteHits([slim], c.signal, request)).toEqual([]);
+		expect(calls).toBe(0);
 	});
 });
