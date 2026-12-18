@@ -58,3 +58,60 @@ export function shapeRouteHits(features: readonly { source: string; properties?:
 	}
 	return [...hits.values()];
 }
+
+type RailFeature = { source: string; properties?: Record<string, unknown> | null };
+
+function routeColor(value: unknown, fallback: string) {
+	return typeof value === 'string' && /^[0-9a-f]{6}$/i.test(value) ? '#' + value : fallback;
+}
+
+// Cached full tiles, named lines and unprocessed shapes still work offline.
+export async function resolveShapeRouteHits(
+	features: readonly RailFeature[],
+	signal: AbortSignal,
+	request: typeof fetch = fetch
+): Promise<ShapeRouteHit[]> {
+	const hits = new Map<string, ShapeRouteHit>();
+	for (const hit of shapeRouteHits(features)) {
+		hits.set(JSON.stringify([hit.chateau, hit.routeId]), hit);
+	}
+	const keys = new Set<string>();
+	for (const { properties: p } of features) {
+		if (!p || p.geometry_type !== 'segment' || p.scope !== 'operator_map' ||
+			p.route_type !== 2 || p.route_id || p.routes != null) continue;
+		const { onestop_feed_id, chateau, group_id, segment_id } = p;
+		if (typeof onestop_feed_id !== 'string' || typeof chateau !== 'string' ||
+			typeof group_id !== 'string' || typeof segment_id !== 'string' ||
+			!/^[0-9a-f]{64}$/i.test(segment_id)) continue;
+		keys.add(JSON.stringify({ onestop_feed_id, chateau, group_id, segment_id }));
+	}
+
+	const pending = [...keys];
+	for (let i = 0; i < pending.length && !signal.aborted; i += 64) {
+		try {
+			const response = await request('https://birch.catenarymaps.org/rail_segment_routes', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: '[' + pending.slice(i, i + 64).join(',') + ']',
+				signal
+			});
+			if (!response.ok) throw new Error('Rail segment lookup HTTP ' + response.status);
+			const rows = await response.json();
+			for (const row of rows) {
+				if (!row || typeof row.chateau !== 'string' || typeof row.route_id !== 'string' || !row.route_id) continue;
+				const name = typeof row.name === 'string' && row.name ? row.name : row.route_id;
+				hits.set(JSON.stringify([row.chateau, row.route_id]), {
+					chateau: row.chateau,
+					routeId: row.route_id,
+					name: rows.length > 1 && name !== row.route_id ? name + ' · ' + row.route_id : name,
+					color: routeColor(row.color, '#515152'),
+					textColor: routeColor(row.text_color, '#ffffff')
+				});
+			}
+		} catch (error) {
+			if (!signal.aborted) console.warn('Could not load rail routes', error);
+			break;
+		}
+	}
+	return [...hits.values()];
+}
