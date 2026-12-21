@@ -13,23 +13,24 @@ export interface JourneyTripSegment {
 }
 
 export function singleTripForLeg(leg: EdelweissLeg): SingleTrip | null {
-	if (!leg.chateau || !leg.tripId || !leg.tripStartDate || !leg.from?.stopId || !leg.to?.stopId)
-		return null;
+	if (!leg.chateau?.trim() || !leg.tripId?.trim()) return null;
 	const fromTime = Date.parse(leg.startTime ?? '') / 1000;
 	const toTime = Date.parse(leg.endTime ?? '') / 1000;
-	if (!Number.isFinite(fromTime) || !Number.isFinite(toTime)) return null;
+	const segment = leg.from?.stopId && leg.to?.stopId &&
+		Number.isFinite(fromTime) && Number.isFinite(toTime)
+		? {
+			from: { stopId: leg.from.stopId, sequence: leg.fromStopSequence, time: fromTime },
+			to: { stopId: leg.to.stopId, sequence: leg.toStopSequence, time: toTime }
+		} : null;
 	return new SingleTrip(
 		leg.chateau,
 		leg.tripId,
 		leg.routeId ?? null,
 		leg.tripStartTime ?? null,
-		leg.tripStartDate,
+		leg.tripStartDate ?? null,
 		null,
 		leg.routeType ?? null,
-		{
-			from: { stopId: leg.from.stopId, sequence: leg.fromStopSequence, time: fromTime },
-			to: { stopId: leg.to.stopId, sequence: leg.toStopSequence, time: toTime }
-		}
+		segment
 	);
 }
 

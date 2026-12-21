@@ -7,7 +7,7 @@
 	import JourneyPreviewTimeline from '$components/JourneyPreviewTimeline.svelte';
 	import { portalToMobileViewport } from '$lib/features/directions/portalToMobileViewport';
 	import {
-		formatJourneyTime, formatRealtimeDelay, isStreetLeg, itinerarySegments, itineraryDetailLegs,
+		formatJourneyTime, formatRealtimeDelay, isStreetLeg, itinerarySegments, itineraryDetailLegs, routeDetailLabel,
 		type EdelweissItinerary, type EdelweissLeg, type EdelweissIntermediateStop
 	} from '$lib/features/directions/edelweiss';
 	import { footpathDebugEnabled, type DebugStop } from '$lib/features/directions/footpathDebug';
@@ -131,6 +131,8 @@
 					</div>
 				</div>
 			{:else}
+				{@const tripInfo = singleTripForLeg(leg)}
+				{@const detailLabel = routeDetailLabel(leg)}
 				<article class="rounded-xl border border-gray-200 bg-white p-4 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label={'Connection ' + (index + 1)} style={`--rail-light: ${connectionRailColor(leg.routeColor, false)}; --rail-dark: ${connectionRailColor(leg.routeColor, true)};`}>
 					<!-- Contiguous rows give the pearl string no gaps; left and right gutters match. -->
 					<div class="connection-row clock-anchored">
@@ -149,20 +151,18 @@
 						<div class="flex min-w-0 flex-wrap items-center gap-2 py-1">
 							<span class="connection-mode-icon" class:mode-bus={segments[index].icon === 'bus'} class:mode-metro={segments[index].icon === 'metro'} class:mode-tram={segments[index].icon === 'tram'} class:mode-train={segments[index].icon === 'train'} aria-label={leg.mode}></span>
 							<JourneyRouteBadge segment={segments[index]} />
-							{#if leg.routeLongName}<span class="min-w-0 text-xs text-gray-600 dark:text-gray-300">{leg.routeLongName}</span>{/if}
+							{#if detailLabel}<span class="min-w-0 text-xs text-gray-600 dark:text-gray-300">{detailLabel}</span>{/if}
 						</div>
 						<span></span>
 					</div>
 
-                    {#if singleTripForLeg(leg)}
-                        <div class="connection-row">
-                            <span></span><span class="pearl-rail" aria-hidden="true"></span>
-                            <button type="button" on:click={() => openTripInfo(leg)} class="inline-flex w-fit items-center rounded py-2 text-sm font-medium text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-blue-300">
-                                Trip info<span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
-                            </button>
-                            <span></span>
-                        </div>
-                    {/if}
+					<div class="connection-row">
+						<span></span><span class="pearl-rail" aria-hidden="true"></span>
+						<button type="button" on:click={() => openTripInfo(leg)} disabled={!tripInfo} title={tripInfo ? undefined : 'Trip information unavailable: missing trip identifier'} class="inline-flex w-fit items-center rounded py-2 text-sm font-medium text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline dark:text-blue-300">
+							Trip info<span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+						</button>
+						<span></span>
+					</div>
 					{#if stops(leg).length > 0}
 						<!-- The click target spans the entire card, not just the stop-name column. -->
 						<button type="button" class="connection-row w-full rounded text-left text-xs text-gray-600 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-gray-300 dark:hover:bg-gray-700" aria-expanded={!!expandedStops[index]} aria-label={(expandedStops[index] ? 'Hide ' : 'Show ') + stops(leg).length + ' intermediate stops'} on:click={() => toggleStops(index)}>

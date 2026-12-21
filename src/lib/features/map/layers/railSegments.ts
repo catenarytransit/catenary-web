@@ -69,16 +69,7 @@ function routeColor(value: unknown, fallback: string) {
 	return typeof value === 'string' && /^[0-9a-f]{6}$/i.test(value) ? '#' + value : fallback;
 }
 
-// Cached full tiles, named lines and unprocessed shapes still work offline.
-export async function resolveShapeRouteHits(
-	features: readonly RailFeature[],
-	signal: AbortSignal,
-	request: typeof fetch = fetch
-): Promise<ShapeRouteHit[]> {
-	const hits = new Map<string, ShapeRouteHit>();
-	for (const hit of shapeRouteHits(features)) {
-		hits.set(JSON.stringify([hit.chateau, hit.routeId]), hit);
-	}
+function railSegmentLookupKeys(features: readonly RailFeature[]): string[] {
 	const keys = new Set<string>();
 	for (const { properties: p } of features) {
 		if (!p || p.geometry_type !== 'segment' || p.scope !== 'operator_map' ||
@@ -90,7 +81,24 @@ export async function resolveShapeRouteHits(
 		keys.add(JSON.stringify({ onestop_feed_id, chateau, group_id, segment_id }));
 	}
 
-	const pending = [...keys];
+	return [...keys];
+}
+
+export function needsShapeRouteLookup(features: readonly RailFeature[]): boolean {
+	return railSegmentLookupKeys(features).length > 0;
+}
+
+// Cached full tiles, named lines and unprocessed shapes still work offline.
+export async function resolveShapeRouteHits(
+	features: readonly RailFeature[],
+	signal: AbortSignal,
+	request: typeof fetch = fetch
+): Promise<ShapeRouteHit[]> {
+	const hits = new Map<string, ShapeRouteHit>();
+	for (const hit of shapeRouteHits(features)) {
+		hits.set(JSON.stringify([hit.chateau, hit.routeId]), hit);
+	}
+	const pending = railSegmentLookupKeys(features);
 	for (let i = 0; i < pending.length && !signal.aborted; i += 64) {
 		try {
 			const response = await request('https://birch.catenarymaps.org/rail_segment_routes', {
