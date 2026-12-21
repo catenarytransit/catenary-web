@@ -1,9 +1,8 @@
-import { resolveShapeRouteHits } from '$lib/features/map/layers/railSegments';
+import { needsShapeRouteLookup, resolveShapeRouteHits, shapeRouteHits, type ShapeRouteHit } from '$lib/features/map/layers/railSegments';
 import { evacuationDetails, evacuationLabelSources, type EvacuationSource } from '$lib/features/map/layers/evacuationDetails';
 import { alertFeatureUrl, weatherSymbol } from '$lib/features/map/layers/floodAlerts';
 import * as maplibregl from 'maplibre-gl';
-import type { Writable } from 'svelte/store';
-import { writable, get } from 'svelte/store';
+import { get } from 'svelte/store';
 import { data_stack_store, loadingRouteSignal, on_sidebar_trigger_store } from '../globalstores';
 import { decodeOpenMapTilesPoiId } from '$lib/features/osm/osmPoiId';
 import { recordOsmItemVisit } from '$lib/features/search/state/stationHistory';
@@ -245,31 +244,6 @@ export function setup_click_handler(
 					x.layer.id === 'ferryshapes'
 			);
 
-			const signal = AbortSignal.any([click.signal, AbortSignal.timeout(3500)]);
-			// Inline memberships resolve before the sidebar needs to open.
-			const timer = window.setTimeout(() => {
-				if (signal.aborted) return;
-				loadingRouteSignal.set(signal);
-				setSidebarOpen();
-			}, 120);
-			const clearLoading = () => {
-				window.clearTimeout(timer);
-				loadingRouteSignal.update(current => current === signal ? null : current);
-			};
-			signal.addEventListener('abort', clearLoading, { once: true });
-			const routeHits = await resolveShapeRouteHits(selected_routes_raw, signal).finally(() => {
-				signal.removeEventListener('abort', clearLoading);
-				clearLoading();
-			});
-			if (click.signal.aborted) return;
-			const selected_routes = routeHits.map((hit) =>
-				new MapSelectionOption(new RouteMapSelector(
-					hit.chateau, hit.routeId, hit.color, hit.name, hit.textColor
-				))
-			);
-
-			// console.log('selected shapes', selected_routes_raw);
-
 			const selected_stops_raw = selectedFeatures.filter(
 				(x: any) =>
 					x.source === 'busstops' ||
@@ -410,12 +384,63 @@ export function setup_click_handler(
 				})
 				.filter((x: MapSelectionOption | null) => x != null);
 
-			let MapSelectionOptions = new Array<MapSelectionOption>();
+			const nonRouteOptions = [...selected_vehicles, ...selected_stops, ...selected_osm_stations];
+			const toRouteOptions = (hits: ShapeRouteHit[]) => hits.map((hit) =>
+				new MapSelectionOption(new RouteMapSelector(
+					hit.chateau, hit.routeId, hit.color, hit.name, hit.textColor
+				))
+			);
+			const inlineRoutes = toRouteOptions(shapeRouteHits(selected_routes_raw));
+			let selected_routes = inlineRoutes;
 
-			MapSelectionOptions = MapSelectionOptions.concat(selected_vehicles);
-			MapSelectionOptions = MapSelectionOptions.concat(selected_routes);
-			MapSelectionOptions = MapSelectionOptions.concat(selected_stops);
-			MapSelectionOptions = MapSelectionOptions.concat(selected_osm_stations);
+			if (needsShapeRouteLookup(selected_routes_raw)) {
+				const signal = AbortSignal.any([click.signal, AbortSignal.timeout(3500)]);
+				if (nonRouteOptions.length > 0) {
+					// The chooser is usable immediately, even if the corridor API is slow.
+					const selection = new MapSelectionScreen(nonRouteOptions);
+					selection.routeLookup.set({ options: inlineRoutes, loading: true });
+					data_stack_store.update(items => [...items, new StackInterface(selection)].slice(-25));
+					on_sidebar_trigger_store.update(x => x + 1);
+					setSidebarOpen();
+
+					// Update only the original selection, even if the user has opened a
+					// stop or vehicle in the meantime. A new map click cancels the lookup.
+					const clearLoading = () => selection.routeLookup.update(state => ({
+						...state, loading: false
+					}));
+					signal.addEventListener('abort', clearLoading, { once: true });
+					try {
+						const hits = await resolveShapeRouteHits(selected_routes_raw, signal);
+						if (!click.signal.aborted) {
+							selection.routeLookup.set({ options: toRouteOptions(hits), loading: false });
+						}
+					} finally {
+						signal.removeEventListener('abort', clearLoading);
+						clearLoading();
+					}
+					return;
+				}
+
+				// Route-only clicks retain direct navigation for a single resolved route.
+				const timer = window.setTimeout(() => {
+					if (signal.aborted) return;
+					loadingRouteSignal.set(signal);
+					setSidebarOpen();
+				}, 120);
+				const clearLoading = () => {
+					window.clearTimeout(timer);
+					loadingRouteSignal.update(current => current === signal ? null : current);
+				};
+				signal.addEventListener('abort', clearLoading, { once: true });
+				const routeHits = await resolveShapeRouteHits(selected_routes_raw, signal).finally(() => {
+					signal.removeEventListener('abort', clearLoading);
+					clearLoading();
+				});
+				if (click.signal.aborted) return;
+				selected_routes = toRouteOptions(routeHits);
+			}
+
+			const MapSelectionOptions = [...selected_vehicles, ...selected_routes, ...selected_stops, ...selected_osm_stations];
 
 			// Transit/vehicle hits have priority over decorative POI symbols.
 			// Only decode feature IDs originating from openmaptiles/poi.

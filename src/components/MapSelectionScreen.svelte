@@ -36,6 +36,9 @@
 	export let map_selection_screen: MapSelectionScreen;
 	export let darkMode: boolean;
 
+	$: routeLookup = map_selection_screen.routeLookup;
+	$: options = [...map_selection_screen.arrayofoptions, ...$routeLookup.options];
+
 	let stops_preview_data = null;
 	let osm_stations_preview_data = {};
 
@@ -125,15 +128,15 @@
 <HomeButton />
 <div class="px-4 flex flex-col w-full">
 	<h1 class="text-lg md:text-2xl font-semibold leading-tight">
-		{map_selection_screen.arrayofoptions.length}
-		{$_('itemsselected', { values: { n: map_selection_screen.arrayofoptions.length } })}
+		{options.length}
+		{$_('itemsselected', { values: { n: options.length } })}
 	</h1>
 </div>
 <div class="px-4 catenary-scroll overflow-y-auto pr-2 h-full pb-16">
-	{#if map_selection_screen.arrayofoptions.filter((x) => x.data instanceof VehicleMapSelector).length > 0}
+	{#if options.filter((x) => x.data instanceof VehicleMapSelector).length > 0}
 		<h3 class="text-xl my-1">{$_('vehicles')}</h3>
 		<div class="flex flex-col gap-y-1 md:gap-y-2">
-			{#each map_selection_screen.arrayofoptions.filter((x) => x.data instanceof VehicleMapSelector) as option}
+			{#each options.filter((x) => x.data instanceof VehicleMapSelector) as option}
 				<div
 					on:click={() => {
 						data_stack_store.update((data_stack) => {
@@ -260,10 +263,10 @@
 		</div>
 	{/if}
 
-	{#if map_selection_screen.arrayofoptions.filter((x) => x.data instanceof OsmStationMapSelector).length > 0}
+	{#if options.filter((x) => x.data instanceof OsmStationMapSelector).length > 0}
 		<h3 class="text-xl my-2">{$_('stations')}</h3>
 		<div class="flex flex-col gap-y-1 md:gap-y-2">
-			{#each map_selection_screen.arrayofoptions.filter((x) => x.data instanceof OsmStationMapSelector) as option}
+			{#each options.filter((x) => x.data instanceof OsmStationMapSelector) as option}
 				<div
 					class="px-1 py-0.5 md:px-2 md:py-2 bg-gray-100 hover:bg-blue-100 dark:bg-gray-800 hover:dark:bg-hover text-sm md:text-base leading-snug rounded-lg bg-opacity-80"
 					on:click={() => {
@@ -324,10 +327,10 @@
 		</div>
 	{/if}
 
-	{#if map_selection_screen.arrayofoptions.filter((x) => x.data instanceof StopMapSelector).length > 0}
+	{#if options.filter((x) => x.data instanceof StopMapSelector).length > 0}
 		<h3 class="text-xl my-2">{$_('stops')}</h3>
 		<div class="flex flex-col gap-y-1 md:gap-y-2">
-			{#each map_selection_screen.arrayofoptions.filter((x) => x.data instanceof StopMapSelector) as option}
+			{#each options.filter((x) => x.data instanceof StopMapSelector) as option}
 				<div
 					class="px-1 py-0.5 md:px-2 md:py-2 bg-gray-100 hover:bg-blue-100 dark:bg-gray-800 hover:dark:bg-hover text-sm md:text-base leading-snug rounded-lg bg-opacity-80"
 					on:click={() => {
@@ -391,10 +394,18 @@
 		</div>
 	{/if}
 
-	{#if map_selection_screen.arrayofoptions.filter((x) => x.data instanceof RouteMapSelector).length > 0}
+	{#if $routeLookup.loading || options.some((x) => x.data instanceof RouteMapSelector)}
 		<h3 class="text-xl my-2">{$_('routes')}</h3>
+		{#if $routeLookup.loading}
+			<div role="status" class="flex items-center gap-1 py-2 text-sm text-gray-500 dark:text-gray-400">
+				<span class="mr-1">Loading routes</span>
+				{#each [0, 120, 240] as delay}
+					<span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" style:animation-delay={delay + 'ms'}></span>
+				{/each}
+			</div>
+		{/if}
 		<div class="flex flex-col gap-y-1 md:gap-y-2">
-			{#each map_selection_screen.arrayofoptions.filter((x) => x.data instanceof RouteMapSelector) as option}
+			{#each options.filter((x) => x.data instanceof RouteMapSelector) as option}
 				<div
 					class="px-1 py-0.5 md:px-2 md:py-2 bg-gray-100 hover:bg-blue-100 dark:bg-gray-800 hover:dark:bg-hover text-sm md:text-base leading-snug rounded-lg bg-opacity-80"
 					on:click={() => {
