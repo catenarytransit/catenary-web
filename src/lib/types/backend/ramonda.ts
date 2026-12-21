@@ -96,16 +96,46 @@ export interface TripIntroductionInformation {
 	sbb_formation: unknown | null;
 }
 
+export type TripIdentity = QueryTripInformationParams & { chateau: string };
+export interface VehicleIdentity {
+    vehicle_id: string | null;
+    gtfs_rt_id: string | null;
+}
+export interface VehiclePosition {
+    trip: (QueryTripInformationParams & { trip_headsign?: string | null; delay?: number | null }) | null;
+    vehicle: AspenisedVehicleDescriptor | null;
+    position: { latitude: number; longitude: number; speed: number | null; bearing: number | null } | null;
+    route_type: number;
+    timestamp: number | null;
+    occupancy_status: number | null;
+    occupancy_percentage: number | null;
+}
+export interface TrackedVehicle {
+    entity_id: string;
+    position: VehiclePosition;
+}
+export type VehicleTrackingQuery =
+    | { Trip: { params: QueryTripInformationParams; vehicle_id: string | null } }
+    | { Vehicle: VehicleIdentity };
+export interface VehicleFrame {
+    type: 'initial_vehicle' | 'update_vehicle' | 'vehicle_trip_changed';
+    chateau: string;
+    query: VehicleTrackingQuery;
+    vehicles: TrackedVehicle[];
+}
+
 export type RamondaClientMessage =
-	| ({ type: 'subscribe_trip'; chateau: string } & QueryTripInformationParams)
+	| ({ type: 'subscribe_trip'; chateau: string; include_vehicle_positions?: boolean; vehicle_id?: string | null } & QueryTripInformationParams)
 	| ({ type: 'unsubscribe_trip'; chateau: string } & QueryTripInformationParams)
+	| ({ type: 'subscribe_vehicle' | 'unsubscribe_vehicle'; chateau: string } & VehicleIdentity)
 	| { type: 'unsubscribe_all_trips' }
 	| { type: 'ping' };
 
 export type RamondaServerMessage =
-	| { type: 'initial_trip'; data: TripIntroductionInformation }
-	| { type: 'update_trip'; data: GtfsRtRefreshData }
-	| { type: 'error'; message: string }
+	| { type: 'initial_trip'; subscription: TripIdentity; data: TripIntroductionInformation }
+	| { type: 'update_trip'; subscription: TripIdentity; data: GtfsRtRefreshData }
+	| { type: 'error'; message: string; subscription?: TripIdentity }
+	| VehicleFrame
 	| { type: 'pong' };
 
 export function isRamondaServerMessage(value: unknown): value is RamondaServerMessage {
@@ -113,9 +143,16 @@ export function isRamondaServerMessage(value: unknown): value is RamondaServerMe
 
 	switch (value.type) {
 		case 'initial_trip':
-			return isRecord(value.data) && Array.isArray(value.data.stoptimes);
+			return isRecord(value.subscription) && isRecord(value.data) && Array.isArray(value.data.stoptimes);
 		case 'update_trip':
-			return isRecord(value.data) && Array.isArray(value.data.stoptimes);
+			return isRecord(value.subscription) && isRecord(value.data) && Array.isArray(value.data.stoptimes);
+        case 'initial_vehicle':
+        case 'update_vehicle':
+        case 'vehicle_trip_changed':
+            return typeof value.chateau === 'string' && isRecord(value.query) &&
+                (isRecord(value.query.Trip) && isRecord(value.query.Trip.params) || isRecord(value.query.Vehicle)) &&
+                Array.isArray(value.vehicles) && value.vehicles.every(v => isRecord(v) &&
+                    typeof v.entity_id === 'string' && isRecord(v.position));
 		case 'error':
 			return typeof value.message === 'string';
 		case 'pong':

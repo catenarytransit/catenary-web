@@ -30,6 +30,7 @@
 		disconnectRamondaWebSocket,
 		ramonda_trip_data,
 		ramonda_update_data,
+		ramonda_trip_vehicle,
 		ramonda_error
 	} from '../ramonda_websocket';
 
@@ -55,7 +56,7 @@
 		trip_data?.is_cancelled === true
 	);
 	let current_time: number = Date.now();
-	let fetchtimeout: NodeJS.Timeout | null = null;
+	
 	let bigfetchtimeout: NodeJS.Timeout | null = null;
 	let updatetimecounter: NodeJS.Timeout | null = null;
 	let bind_scrolling_div: null | HTMLElement = null;
@@ -109,7 +110,8 @@
 	import ConsolidatedRouteList from './ConsolidatedRouteList.svelte';
 	import CoachSequencePage from './CoachSequencePage.svelte';
 
-	function fix_vehicle_number(chateau_id: string, vehicle_id: string) {
+	function fix_vehicle_number(chateau_id: string, vehicle_id: string | null) {
+        if (!vehicle_id) return '';
 		if (chateau_id == 'translink-queensland-au') {
 			return vehicle_id.split('_')[1];
 		} else {
@@ -198,128 +200,39 @@
 	let moving_dot_progress = 0;
 	let is_at_station = false;
 
-	async function update_vehicle_rt() {
-		// /get_vehicle_information_from_label/{chateau}/{vehicle_label}
-		if (trip_data) {
-			let unified_label = null;
-
-			if (trip_selected.vehicle_id) {
-				unified_label = trip_selected.vehicle_id;
-			}
-
-			if (trip_data.vehicle) {
-				if (trip_data.vehicle?.label) {
-					unified_label = trip_data.vehicle.label;
-				}
-
-				if (trip_data.vehicle?.id) {
-					unified_label = trip_data.vehicle.id;
-				}
-			}
-
-			if (unified_label) {
-				let url = new URL(
-					`https://birch.catenarymaps.org/get_vehicle_information_from_label/${trip_selected.chateau_id}/${unified_label}`
-				);
-
-				await fetch(url.toString()).then(async (response) => {
-					let text = await response.text();
-					try {
-						const data = JSON.parse(text);
-
-						//console.log('vehicle data', data);
-
-						if (Array.isArray(data.data)) {
-							vehicle_data = data.data[0];
-						} else {
-							vehicle_data = data.data;
-						}
-
-						if (vehicle_data) {
-							if ([0, 1, 2, 3, 200].includes(trip_data.route_type)) {
-								additional_filter_for_vehicles_store.set([
-									'all',
-									[
-										'!',
-										[
-											'all',
-											['==', ['get', 'chateau'], trip_selected.chateau_id],
-											['==', ['get', 'trip_id'], trip_selected.trip_id]
-										]
-									]
-								]);
-							}
-
-							let map = get(map_pointer_store);
-
-							let contrasedcolors = getContrastColours(trip_data.color, darkMode);
-
-							console.log(trip_data.color, 'contrasedcolors', contrasedcolors);
-
-							let feature_id =
-								'livedots_context' + '-' + trip_selected.chateau_id + '-' + trip_selected.trip_id;
-
-							let vehicle_number = '';
-
-							if (vehicle_data.vehicle.label) {
-								vehicle_number = vehicle_data.vehicle.label;
-							} else {
-								vehicle_number = vehicle_data.vehicle.id;
-							}
-
-							if (map != null) {
-								let livedots_context = map.getSource('livedots_context');
-								if (livedots_context) {
-									let new_feature = {
-										type: 'Feature',
-										id: feature_id,
-										properties: {
-											chateau: trip_selected.chateau_id,
-											trip_id: trip_selected.trip_id,
-											color: trip_data.color,
-											text_color: trip_data.text_color,
-											tripIdLabel: trip_data.trip_short_name,
-											maptag: trip_data.route_short_name || trip_data.route_long_name || '',
-											trip_short_name: trip_data.trip_short_name,
-											route_short_name: trip_data.route_short_name,
-											route_long_name: trip_data.route_long_name,
-											contrastlightmode: contrasedcolors.contrastlightmode,
-											contrastdarkmode: contrasedcolors.contrastdarkmode,
-											contrastdarkmodebearing: contrasedcolors.contrastdarkmodebearing,
-											routeId: trip_data.route_id,
-											start_date: trip_selected.start_date,
-											start_time: trip_selected.start_time,
-											crowd_symbol: occupancy_to_symbol(vehicle_data.occupancy_status),
-											delay_label: makeDelayLabel(vehicle_data.trip?.delay),
-											delay: vehicle_data.trip?.delay,
-											route_type: trip_data.route_type,
-											headsign: trip_data.trip_headsign,
-											vehicleIdLabel: fix_vehicle_number(trip_selected.chateau_id, vehicle_number)
-										},
-										geometry: {
-											type: 'Point',
-											coordinates: [vehicle_data.position.longitude, vehicle_data.position.latitude]
-										}
-									};
-
-									if (map.getSource('livedots_context')) {
-										map.getSource('livedots_context').setData({
-											type: 'FeatureCollection',
-											features: [new_feature]
-										});
-									}
-								}
-							}
-						}
-					} catch (e: any) {
-						console.error(e);
-					}
-				});
-			} else {
-				//console.log('no vehicle label found')
-			}
-		}
-	}
+    function renderVehicle(tracked: import('$lib/types/backend/ramonda').TrackedVehicle | null, metadata: Record<string, any> | null, map: any, dark: boolean) {
+        vehicle_data = tracked?.position ?? null;
+        const source = map?.getSource('livedots_context');
+        const position = vehicle_data?.position;
+        if (!metadata || !position || !Number.isFinite(position.longitude) || !Number.isFinite(position.latitude)) {
+            source?.setData({ type: 'FeatureCollection', features: [] });
+            resetAdditionalVehicleFilter();
+            return;
+        }
+        const colors = getContrastColours(metadata.color ?? "64748b", dark);
+        const vehicleNumber = vehicle_data.vehicle?.label ?? vehicle_data.vehicle?.id ?? '';
+        source?.setData({ type: 'FeatureCollection', features: [{
+            type: 'Feature', id: 'livedots_context-' + trip_selected.chateau_id + '-' + tracked?.entity_id,
+            properties: {
+                chateau: trip_selected.chateau_id, trip_id: trip_selected.trip_id,
+                rt_id: tracked?.entity_id, color: metadata.color, text_color: metadata.text_color,
+                tripIdLabel: metadata.trip_short_name, maptag: metadata.route_short_name || metadata.route_long_name || '',
+                trip_short_name: metadata.trip_short_name, route_short_name: metadata.route_short_name,
+                route_long_name: metadata.route_long_name, ...colors, routeId: metadata.route_id,
+                start_date: trip_selected.start_date, start_time: trip_selected.start_time,
+                crowd_symbol: occupancy_to_symbol(vehicle_data.occupancy_status),
+                delay_label: makeDelayLabel(vehicle_data.trip?.delay), delay: vehicle_data.trip?.delay,
+                route_type: metadata.route_type, headsign: metadata.trip_headsign,
+                vehicleIdLabel: fix_vehicle_number(trip_selected.chateau_id, vehicleNumber)
+            },
+            geometry: { type: 'Point', coordinates: [position.longitude, position.latitude] }
+        }] });
+        if (source && tracked?.entity_id) additional_filter_for_vehicles_store.set([
+            'all', ['!', ['all', ['==', ['get', 'chateau'], trip_selected.chateau_id],
+                ['==', ['get', 'rt_id'], tracked.entity_id]]]
+        ]);
+    }
+    $: renderVehicle($ramonda_trip_vehicle, trip_data, $map_pointer_store, darkMode);
 
 	function handle_trip_update(data: any) {
 		try {
@@ -486,10 +399,6 @@
 	}
 
 	onDestroy(() => {
-		if (fetchtimeout != null) {
-			clearInterval(fetchtimeout);
-		}
-
 		if (updatetimecounter != null) {
 			clearInterval(updatetimecounter);
 		}
@@ -766,10 +675,6 @@
 					});
 				}
 
-				if (map != null) {
-					update_vehicle_rt();
-				}
-
 				//load alerts in
 				alerts = trip_data.alert_id_to_alert;
 
@@ -988,15 +893,18 @@
 
 	$: if (trip_selected) {
 		is_loading_trip_data = true;
+        trip_data = null;
+        stoptimes_cleaned_dataset = [];
 		error = null;
 		has_scrolled_to_current = false;
 		show_scroll_button = false;
 
 		connectRamondaWebSocket(trip_selected.chateau_id, {
-			trip_id: trip_selected.trip_id,
+			trip_id: trip_selected.trip_id ?? '',
+			route_id: trip_selected.route_id,
 			start_date: trip_selected.start_date,
 			start_time: trip_selected.start_time
-		});
+		}, trip_selected.vehicle_id);
 	}
 
 	$: if (
@@ -1012,7 +920,7 @@
 	}
 
 	$: if ($ramonda_update_data) {
-		handle_trip_update($ramonda_update_data);
+		handle_trip_update({ ...$ramonda_update_data, stoptimes: [...$ramonda_update_data.stoptimes] });
 	}
 
 	$: if ($ramonda_error) {
@@ -1021,19 +929,9 @@
 	}
 
 	onMount(() => {
-		if (fetchtimeout != null) {
-			clearInterval(fetchtimeout);
-		}
-
 		if (updatetimecounter != null) {
 			clearInterval(updatetimecounter);
 		}
-
-		update_vehicle_rt();
-
-		fetchtimeout = setInterval(() => {
-			update_vehicle_rt();
-		}, 1_000);
 
 		updatetimecounter = setInterval(() => {
 			current_time = Date.now();
@@ -1112,7 +1010,6 @@
 		}, 100);
 
 		return () => {
-			clearInterval(fetchtimeout);
 			clearInterval(updatetimecounter);
 			clearInterval(bigfetchtimeout);
 
@@ -1171,7 +1068,7 @@
 				trip_short_name={trip_data.trip_short_name}
 				vehicle={fix_vehicle_number(
 					trip_selected.chateau_id,
-					trip_data.vehicle?.label || trip_data.vehicle?.id || trip_selected.vehicle_id
+					vehicle_data?.vehicle?.label || vehicle_data?.vehicle?.id || trip_data.vehicle?.label || trip_data.vehicle?.id || trip_selected.vehicle_id
 				)}
 				vehicle_history_clickable={true}
 				on:vehicle={open_vehicle_history}
