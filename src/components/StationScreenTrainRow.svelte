@@ -188,7 +188,10 @@
 					<StationScreenRouteBadge {routeDef} chateau={event.chateau} fallback_long_name={true} />
 				{/if}
 
-				{#if agencyName && show_agency_name}
+				{#if show_agency_name && event.chateau === 'nationalrailuk' && (agencyId === 'GN' || agencyName?.trim().toLowerCase() === 'great northern')}
+					<img src="/agencyicons/GN-logo.svg" alt="Great Northern" class="h-4 inline-block" />
+					<span class="ml-1">Great Northern</span>
+				{:else if agencyName && show_agency_name}
 					{#if agencyId === 'GWR' || agencyName?.trim().toLowerCase() === 'gwr'}
 						<img
 							src="/agencyicons/GreaterWesternRailway.svg"
