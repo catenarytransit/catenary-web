@@ -1,5 +1,7 @@
 import type { EvacuationDetails } from '$lib/features/map/layers/evacuationDetails';
 import type { JourneyTripSegment } from '$lib/features/directions/journeyTripInfo';
+import { writable } from 'svelte/store';
+
 export class StackInterface {
 	public data:
 		| SingleTrip
@@ -42,6 +44,11 @@ export class StackInterface {
 
 export class MapSelectionScreen {
 	public arrayofoptions: MapSelectionOption[];
+	// Deferred route memberships belong to this selection, not the current sidebar.
+	public routeLookup = writable<{ options: MapSelectionOption[]; loading: boolean }>({
+		options: [],
+		loading: false
+	});
 
 	constructor(arrayofoptions: MapSelectionOption[]) {
 		this.arrayofoptions = arrayofoptions;
