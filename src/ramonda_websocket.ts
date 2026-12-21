@@ -1,9 +1,7 @@
 import { writable } from 'svelte/store';
 import type {
-	GtfsRtRefreshData,
-	QueryTripInformationParams,
-	RamondaClientMessage,
-	TripIntroductionInformation
+    GtfsRtRefreshData, QueryTripInformationParams, RamondaClientMessage,
+    TripIntroductionInformation, TripIdentity, VehicleIdentity, TrackedVehicle
 } from '$lib/types/backend/ramonda';
 import { isRamondaServerMessage } from '$lib/types/backend/ramonda';
 import type { WebSocketStatus } from '$lib/types/backend/common';
@@ -11,104 +9,100 @@ import type { WebSocketStatus } from '$lib/types/backend/common';
 export const ramonda_status = writable<WebSocketStatus>('disconnected');
 export const ramonda_trip_data = writable<TripIntroductionInformation | null>(null);
 export const ramonda_update_data = writable<GtfsRtRefreshData | null>(null);
+export const ramonda_trip_vehicle = writable<TrackedVehicle | null>(null);
+export const ramonda_followed_vehicle = writable<TrackedVehicle | null>(null);
 export const ramonda_error = writable<string | null>(null);
 
 let socket: WebSocket | null = null;
-let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+let reconnect: ReturnType<typeof setTimeout> | null = null;
+let heartbeat: ReturnType<typeof setInterval> | null = null;
+let activeTrip: TripIdentity | null = null;
+let vehicleHint: string | null = null;
+let activeVehicle: (VehicleIdentity & { chateau: string }) | null = null;
+let initialReceived = false;
+let pendingUpdate: GtfsRtRefreshData | null = null;
 
-// Active state for resubscription on connection loss
-let activeChateau: string | null = null;
-let activeParams: QueryTripInformationParams | null = null;
-
-function send(message: RamondaClientMessage): void {
-	if (socket?.readyState === WebSocket.OPEN) {
-		socket.send(JSON.stringify(message));
-	}
+function send(message: RamondaClientMessage) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
 
+export function sameTrip(a: TripIdentity | null, b: TripIdentity): boolean {
+    return !!a && a.chateau === b.chateau && a.trip_id === b.trip_id &&
+        (a.start_date ?? null) === (b.start_date ?? null) &&
+        (a.start_time ?? null) === (b.start_time ?? null) &&
+        (a.route_id ?? null) === (b.route_id ?? null);
+}
+
+function sendTrip() {
+    if (activeTrip) send({ type: 'subscribe_trip', ...activeTrip,
+        include_vehicle_positions: true, vehicle_id: vehicleHint });
+}
 function ensureConnection() {
-	if (
-		socket &&
-		(socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
-	) {
-		return;
-	}
+    if (typeof WebSocket === 'undefined' || (!activeTrip && !activeVehicle)) return;
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+    if (reconnect) { clearTimeout(reconnect); reconnect = null; }
+    ramonda_status.set('connecting');
+    const connection = new WebSocket('wss://ramonda.catenarymaps.org/ws/');
+    socket = connection;
+    connection.onopen = () => {
+        if (socket !== connection) return;
+        ramonda_status.set('connected');
+        ramonda_error.set(null);
+        initialReceived = false;
+        pendingUpdate = null;
+        sendTrip();
+        if (activeVehicle) send({ type: 'subscribe_vehicle', ...activeVehicle });
+        heartbeat = setInterval(() => send({ type: 'ping' }), 10000);
+    };
+    connection.onmessage = (event) => {
+        if (socket !== connection || typeof event.data !== 'string') return;
+        try {
+            const message: unknown = JSON.parse(event.data);
+            if (!isRamondaServerMessage(message)) return;
+            if (message.type === 'initial_trip' && sameTrip(activeTrip, message.subscription)) {
+                initialReceived = true;
+                ramonda_trip_data.set(message.data);
+                ramonda_update_data.set(pendingUpdate);
+                pendingUpdate = null;
+            } else if (message.type === 'update_trip' && sameTrip(activeTrip, message.subscription)) {
+                if (!initialReceived) pendingUpdate = message.data;
+                else ramonda_update_data.set(message.data);
+            } else if (message.type === 'initial_vehicle' || message.type === 'update_vehicle' || message.type === 'vehicle_trip_changed') {
+                if ('Trip' in message.query && sameTrip(activeTrip, { chateau: message.chateau, ...message.query.Trip.params })) {
+                    ramonda_trip_vehicle.set(message.vehicles[0] ?? null);
+                } else if ('Vehicle' in message.query && activeVehicle?.chateau === message.chateau &&
+                    activeVehicle.vehicle_id === message.query.Vehicle.vehicle_id &&
+                    activeVehicle.gtfs_rt_id === message.query.Vehicle.gtfs_rt_id) {
+                    ramonda_followed_vehicle.set(message.vehicles[0] ?? null);
+                }
+            } else if (message.type === 'error' && (!message.subscription || sameTrip(activeTrip, message.subscription))) {
+                ramonda_error.set(message.message);
+            }
+        } catch (error) { console.error('Invalid Ramonda message', error); }
+    };
+    connection.onclose = () => {
+        if (socket !== connection) return;
+        socket = null;
+        if (heartbeat) clearInterval(heartbeat);
+        heartbeat = null;
+        ramonda_status.set('disconnected');
+        if (activeTrip || activeVehicle) reconnect = setTimeout(ensureConnection, 3000);
+    };
+    connection.onerror = () => {
+        if (socket === connection) ramonda_status.set('error');
+    };
+}
 
-	ramonda_status.set('connecting');
-	const url = 'wss://ramonda.catenarymaps.org/ws/';
-	console.log(`Connecting to Ramonda WS: ${url}`);
-
-	socket = new WebSocket(url);
-
-	socket.onopen = () => {
-		console.log('Ramonda WS Connected');
-		ramonda_status.set('connected');
-		ramonda_error.set(null);
-
-		heartbeatInterval = setInterval(() => {
-			send({ type: 'ping' });
-		}, 10000);
-
-		if (activeChateau && activeParams) {
-			const msg: RamondaClientMessage = {
-				type: 'subscribe_trip',
-				chateau: activeChateau,
-				...activeParams
-			};
-			console.log('Resending subscribe to Ramonda:', msg);
-			send(msg);
-		}
-	};
-
-	socket.onmessage = (event: MessageEvent<unknown>) => {
-		try {
-			if (typeof event.data !== 'string') {
-				console.warn('Ignoring non-text Ramonda WS message');
-				return;
-			}
-
-			const parsed: unknown = JSON.parse(event.data);
-			if (!isRamondaServerMessage(parsed)) {
-				console.warn('Ignoring invalid Ramonda WS message', parsed);
-				return;
-			}
-
-			if (parsed.type === 'initial_trip') {
-				ramonda_trip_data.set(parsed.data);
-			} else if (parsed.type === 'update_trip') {
-				ramonda_update_data.set(parsed.data);
-			} else if (parsed.type === 'pong') {
-				console.log('Ramonda WS received pong');
-			} else if (parsed.type === 'error') {
-				ramonda_error.set(parsed.message);
-				console.error('Ramonda WS Error message:', parsed.message);
-			}
-		} catch (error) {
-			console.error('Error parsing Ramonda WS message', error);
-		}
-	};
-
-	socket.onclose = (event) => {
-		console.log('Ramonda WS Closed', event.code, event.reason);
-		ramonda_status.set('disconnected');
-		socket = null;
-
-		if (heartbeatInterval) {
-			clearInterval(heartbeatInterval);
-			heartbeatInterval = null;
-		}
-
-		// Auto-reconnect after a delay
-		setTimeout(() => {
-			console.log('Attempting to reconnect Ramonda WS...');
-			ensureConnection();
-		}, 3000);
-	};
-
-	socket.onerror = (error) => {
-		console.error('Ramonda WebSocket error', error);
-		ramonda_status.set('error');
-	};
+function closeWhenIdle() {
+    if (activeTrip || activeVehicle) return;
+    if (reconnect) clearTimeout(reconnect);
+    reconnect = null;
+    if (heartbeat) clearInterval(heartbeat);
+    heartbeat = null;
+    const previous = socket;
+    socket = null;
+    previous?.close();
+    ramonda_status.set('disconnected');
 }
 
 function nullIfEmpty(value: string | null | undefined): string | null | undefined {
@@ -147,43 +141,43 @@ function sanitiseParams(params: QueryTripInformationParams): QueryTripInformatio
 	return sanitised;
 }
 
-export function connectRamondaWebSocket(chateau: string, params: QueryTripInformationParams) {
-	ensureConnection();
 
-	const sanitisedParams = sanitiseParams(params);
-	activeChateau = chateau;
-	activeParams = sanitisedParams;
-
-	// reset trip data stores
-	ramonda_trip_data.set(null);
-	ramonda_update_data.set(null);
-	ramonda_error.set(null);
-
-	const msg: RamondaClientMessage = {
-		type: 'subscribe_trip',
-		chateau,
-		...sanitisedParams
-	};
-	console.log('Sending subscribe to Ramonda:', msg);
-	send(msg);
+export function connectRamondaWebSocket(chateau: string, params: QueryTripInformationParams, hint: string | null = null) {
+    const next = { chateau, ...sanitiseParams(params) };
+    if (sameTrip(activeTrip, next) && vehicleHint === hint) return;
+    if (activeTrip) send({ type: 'unsubscribe_trip', ...activeTrip });
+    activeTrip = next;
+    vehicleHint = hint;
+    initialReceived = false;
+    pendingUpdate = null;
+    ramonda_trip_data.set(null);
+    ramonda_update_data.set(null);
+    ramonda_trip_vehicle.set(null);
+    ramonda_error.set(null);
+    ensureConnection();
+    sendTrip();
 }
-
-export function initRamondaWebSocket() {
-	ensureConnection();
-}
-
+export function initRamondaWebSocket() { ensureConnection(); }
 export function disconnectRamondaWebSocket() {
-	if (activeChateau && activeParams) {
-		console.log('Unsubscribing from Trip');
-		send({
-			type: 'unsubscribe_trip',
-			chateau: activeChateau,
-			...activeParams
-		});
-	}
-
-	activeChateau = null;
-	activeParams = null;
-	ramonda_trip_data.set(null);
-	ramonda_update_data.set(null);
+    if (activeTrip) send({ type: 'unsubscribe_trip', ...activeTrip });
+    activeTrip = null;
+    initialReceived = false;
+    pendingUpdate = null;
+    ramonda_trip_data.set(null);
+    ramonda_update_data.set(null);
+    ramonda_trip_vehicle.set(null);
+    closeWhenIdle();
+}
+export function connectVehicleTracking(chateau: string, identity: VehicleIdentity) {
+    if (activeVehicle) send({ type: 'unsubscribe_vehicle', ...activeVehicle });
+    activeVehicle = { chateau, ...identity };
+    ramonda_followed_vehicle.set(null);
+    ensureConnection();
+    send({ type: 'subscribe_vehicle', ...activeVehicle });
+}
+export function disconnectVehicleTracking() {
+    if (activeVehicle) send({ type: 'unsubscribe_vehicle', ...activeVehicle });
+    activeVehicle = null;
+    ramonda_followed_vehicle.set(null);
+    closeWhenIdle();
 }

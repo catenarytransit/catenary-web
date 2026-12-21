@@ -26,7 +26,7 @@
 	import OsmItemInfo from '$components/OsmItemInfo.svelte';
 	import OsmSearchResultInfo from '$components/OsmSearchResultInfo.svelte';
 	import RouteScreen from '$components/RouteScreen.svelte';
-	import VehicleInfo from '$components/vehicle_info.svelte';
+	import SingleVehicleInfo from '$components/SingleVehicleInfo.svelte';
 
 	export let latest_item_on_stack: StackInterface | null;
 	export let darkMode: boolean;
@@ -120,25 +120,10 @@
 	{/if}
 
 	{#if latest_item_on_stack.data instanceof VehicleSelectedStack}
-		<div class="flex h-full flex-col px-4 py-2 sm:px-2 lg:px-4">
-			<HomeButton />
-			<p>Tripless vehicle selected</p>
-			<p>
-				Chateau: <span class="font-mono text-semibold"
-					>{latest_item_on_stack.data.chateau_id}</span
-				>
-			</p>
-			<p>
-				Vehicle ID: <span class="font-mono text-semibold"
-					>{latest_item_on_stack.data.vehicle_id}</span
-				>
-			</p>
-			<VehicleInfo
-				chateau={latest_item_on_stack.data.chateau_id}
-				label={latest_item_on_stack.data.vehicle_id}
-				route_id={null}
-			/>
-		</div>
+        <HomeButton />
+        {#key latest_item_on_stack.data}
+            <SingleVehicleInfo selected={latest_item_on_stack.data} {darkMode} {usunits} />
+        {/key}
 	{/if}
 
 	{#if latest_item_on_stack.data instanceof SingleTrip}
