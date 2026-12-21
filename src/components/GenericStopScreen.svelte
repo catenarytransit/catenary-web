@@ -49,6 +49,7 @@
 	import RatpBullet from './ratpbullet.svelte';
 	import DatePicker from './DatePicker.svelte';
 	import ServiceAlerts from './serviceAlerts.svelte';
+	import { isDepartureAlertVisible } from '$lib/features/departures/alertVisibility';
 	import db_train_lookup from '../../src/fernverkehr_2026_train_lookup.json';
 
 	export let preserveCamera = false;
@@ -1292,7 +1293,9 @@ $: {
 								<table class="w-full border-collapse">
 									<tbody>
 										{#each filtered_dates_to_events[date_code] as event (composeEventKey(event))}
-											{@const eventAlerts = alertsByEventKey[composeEventKey(event)] ?? []}
+											{@const eventAlerts = (alertsByEventKey[composeEventKey(event)] ?? []).filter((alert) =>
+												isDepartureAlertVisible(alert, current_time / 1000)
+											)}
 											<StationScreenTrainRow
 												eurostyle={is_inside_eurostyle}
 												swiss_style={is_inside_switzerland}
@@ -1319,7 +1322,9 @@ $: {
 									{@const isSubway =
 										event.chateau === MTA_CHATEAU_ID && isSubwayRouteId(event.route_id)}
 									{@const isRatp = event.chateau === IDFM_CHATEAU_ID && isRatpRoute(shortName)}
-									{@const eventAlerts = alertsByEventKey[composeEventKey(event)] ?? []}
+									{@const eventAlerts = (alertsByEventKey[composeEventKey(event)] ?? []).filter((alert) =>
+										isDepartureAlertVisible(alert, current_time / 1000)
+									)}
 									<div
 										data-departure-row
 										class="mx-1 py-1 border-b-1 border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
