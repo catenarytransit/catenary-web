@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rankContextStopLabels } from '$lib/features/map/contextStopLabels';
 	import { batchFetchShapes } from '../utils/shape_api';
 	import { json } from '@sveltejs/kit';
 	import { RouteStack, SingleTrip, StackInterface, StopStack } from './stackenum';
@@ -322,27 +323,26 @@
 
 		//now work on stops
 
-			let already_seen_stop_ids: string[] = [];
-
-			let stops_features = directionReference.rows
-				.filter((eachstoptime: any) => {
-					if (already_seen_stop_ids.indexOf(eachstoptime.stop_id) === -1) {
-						already_seen_stop_ids.push(eachstoptime.stop_id);
-						return true;
-					}
-					return false;
-				})
-				.map((eachstoptime: any) => {
-					let parentStopOrStopId = eachstoptime.stop_id;
-
-					if (route_data.stops[eachstoptime.stop_id]) {
-						if (route_data.stops[eachstoptime.stop_id].parent_station) {
-							parentStopOrStopId = route_data.stops[eachstoptime.stop_id].parent_station;
-						}
-					}
-
-					let refStop = route_data.stops[parentStopOrStopId];
-
+			const rows = directionReference.rows.map((row: any) => {
+				const child = route_data.stops[row.stop_id];
+				const parent = child?.parent_station;
+				const refStop = (parent && route_data.stops[parent]) || child;
+				return {
+					row,
+					refStop,
+					longitude: refStop?.longitude,
+					latitude: refStop?.latitude,
+					connections: [...(stop_connections[row.stop_id] ?? []),
+						...(parent ? stop_connections[parent] ?? [] : [])]
+				};
+			}).filter((stop: any) => stop.refStop);
+			const labelProperties = rankContextStopLabels(rows, route_data.route_type, {
+				chateau_id: routestack.chateau_id,
+				route_id: routestack.route_id
+			});
+			const seen = new Set<string>();
+			let stops_features = rows
+				.map(({ row: eachstoptime, refStop }: any, index: number) => {
 					return {
 						type: 'Feature',
 						properties: {
@@ -361,6 +361,7 @@
 								.replace(' Light Rail', '')
 								.replace(' Amtrak', '')
 								.replace(' Transportation Center', ''),
+							...labelProperties[index],
 							stop_id: eachstoptime.stop_id,
 							chateau: eachstoptime.chateau_id,
 							stop_route_type: route_data.route_type
@@ -370,6 +371,13 @@
 							type: 'Point'
 						}
 					};
+				})
+				.sort((a: any, b: any) => a.properties.context_label_sort_key - b.properties.context_label_sort_key)
+				.filter((feature: any) => {
+					const id = feature.properties.stop_id;
+					if (seen.has(id)) return false;
+					seen.add(id);
+					return true;
 				});
 
 			let stop_source_new = {
