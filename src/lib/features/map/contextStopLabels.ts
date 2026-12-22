@@ -26,9 +26,8 @@ export interface ContextStopLabelProperties {
 
 // Match the context stop layers' mode grouping.
 export function contextLabelZooms(routeType: number): { min: number; full: number } {
-	if (routeType === 3 || (routeType >= 200 && routeType <= 209)) {
-		return { min: 10, full: 13 };
-	}
+	if (routeType === 3) return { min: 10, full: 13 };
+	if (routeType >= 200 && routeType <= 209) return { min: 7, full: 13 };
 	if (routeType === 2) return { min: 3, full: 10 };
 	return { min: 7, full: 11 };
 }

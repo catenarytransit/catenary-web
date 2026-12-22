@@ -305,7 +305,8 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 			//'text-emissive-strength': 1
 		},
 		filter: ['all', ['!=', ['get', 'context_label_terminal'], true], ['any', ['==', 3, ['get', 'stop_route_type']], ['all', ['>=', ['get', 'stop_route_type'], 200], ['<=', ['get', 'stop_route_type'], 209]]]],
-		minzoom: 10
+		// Coaches share this layer, but their per-stop label eligibility starts at z7.
+		minzoom: 7
 	});
 
 	map.addLayer({

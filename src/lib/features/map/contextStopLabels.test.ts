@@ -48,6 +48,23 @@ describe('context stop label ranking', () => {
 		}
 	});
 
+	it('allows coach labels at zoom 7 without lowering the local bus threshold', () => {
+		const route = stops(10, 0.4);
+		route[3].connections = [connection('rail', 2)];
+		for (const type of [200, 201, 209]) {
+			const ranked = rankContextStopLabels(route, type);
+			expect(ranked[0].context_label_min_zoom).toBe(7);
+			expect(ranked[3].context_label_min_zoom).toBe(7);
+			expect(ranked.at(-1)?.context_label_min_zoom).toBe(7);
+			expect(ranked.filter((stop) => stop.context_label_min_zoom <= 7).length).toBeLessThan(
+				route.length
+			);
+		}
+		expect(rankContextStopLabels(route, 3).every((stop) => stop.context_label_min_zoom >= 10)).toBe(
+			true
+		);
+	});
+
 	it('prefers a rail interchange over nearby stops with weaker connections', () => {
 		const route = stops(20);
 		route[5].connections = [connection('bus', 3), connection('bus2', 3)];
