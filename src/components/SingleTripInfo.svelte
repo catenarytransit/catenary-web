@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rankContextStopLabels } from '$lib/features/map/contextStopLabels';
 	import { resolveJourneySegment } from '$lib/features/directions/journeyTripInfo';
 	import { json, text } from '@sveltejs/kit';
 	import { BlockStack, SingleTrip, StackInterface, StopStack } from './stackenum';
@@ -438,20 +439,19 @@
 	function label_stops_on_map() {
 		let map = get(map_pointer_store);
 
-		let already_seen_stop_ids: string[] = [];
+		const labelProperties = rankContextStopLabels(
+			stoptimes_cleaned_dataset.map(stop => ({
+				longitude: stop.longitude,
+				latitude: stop.latitude,
+				connections: stop_connections[stop.stop_id]
+			})),
+			trip_data.route_type,
+			{ chateau_id: trip_selected.chateau_id, route_id: trip_data.route_id || trip_selected.route_id }
+		);
 
+		// Keep repeated stop visits (loop routes may arrive at different times).
 		let stops_features = stoptimes_cleaned_dataset
-			.filter((eachstoptime: any) => {
-				if (already_seen_stop_ids.indexOf(eachstoptime.stop_id) === -1) {
-					already_seen_stop_ids.push(eachstoptime.stop_id);
-					return true;
-				}
-
-				// for now, show duplicate stops
-				return true;
-				//return false;
-			})
-			.map((eachstoptime: any) => {
+			.map((eachstoptime: any, index: number) => {
 				let time_temp =
 					eachstoptime.rt_departure?.time ||
 					eachstoptime.rt_arrival?.time ||
@@ -474,6 +474,7 @@
 					type: 'Feature',
 					properties: {
 						label: label,
+						...labelProperties[index],
 						stop_id: eachstoptime.stop_id,
 						chateau: trip_selected.chateau_id,
 						stop_route_type: trip_data.route_type,

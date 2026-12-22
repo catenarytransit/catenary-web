@@ -1,3 +1,4 @@
+import type { ExpressionSpecification } from 'maplibre-gl';
 import {
 	data_stack_store,
 	on_sidebar_trigger_store,
@@ -16,6 +17,23 @@ import { determineDarkModeToBool } from '../determineDarkModeToBool';
 import { localRailLayerMinZoom } from '../localRailZoom';
 import { textColorOfMapLabels } from './addLiveDots';
 import { writable, get } from 'svelte/store';
+
+// Zoom expressions for layout properties must use a top-level step or
+// interpolate. Return an empty string for hidden labels so they cannot take
+// collision space away from the visible stops. Unranked context features keep
+// their previous label thresholds.
+function contextStopLabelText(fallbackZoom: number): ExpressionSpecification {
+	const expression: any[] = ['step', ['zoom'], ''];
+	for (let zoom = 3; zoom <= 13; zoom++) {
+		expression.push(zoom, [
+			'case',
+			['<=', ['number', ['get', 'context_label_min_zoom'], fallbackZoom], zoom],
+			['get', 'label'],
+			''
+		]);
+	}
+	return expression as ExpressionSpecification;
+}
 
 export async function makeContextLayerDataset(map: maplibregl.Map) {
 	let darkMode = determineDarkModeToBool();
@@ -261,7 +279,8 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 		type: 'symbol',
 		source: 'stops_context',
 		layout: {
-			'text-field': ['get', 'label'],
+			'text-field': contextStopLabelText(13),
+			'symbol-sort-key': ['number', ['get', 'context_label_sort_key'], 0],
 			//'text-field': ['coalesce', ['get', 'route_types']],
 			'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
 			'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 13, 10, 14, 13],
@@ -285,8 +304,8 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 			'text-halo-width': 1
 			//'text-emissive-strength': 1
 		},
-		filter: ['all', ['any', ['==', 3, ['get', 'stop_route_type']], ['all', ['>=', ['get', 'stop_route_type'], 200], ['<=', ['get', 'stop_route_type'], 209]]]],
-		minzoom: 12.5
+		filter: ['all', ['!=', ['get', 'context_label_terminal'], true], ['any', ['==', 3, ['get', 'stop_route_type']], ['all', ['>=', ['get', 'stop_route_type'], 200], ['<=', ['get', 'stop_route_type'], 209]]]],
+		minzoom: 10
 	});
 
 	map.addLayer({
@@ -312,7 +331,8 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 		type: 'symbol',
 		source: 'stops_context',
 		layout: {
-			'text-field': ['get', 'label'],
+			'text-field': contextStopLabelText(9),
+			'symbol-sort-key': ['number', ['get', 'context_label_sort_key'], 0],
 			//'text-field': ['coalesce', ['get', 'route_types']],
 			'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
 			'text-size': ['interpolate', ['linear'], ['zoom'], 6, 4.5, 8, 9, 9, 12],
@@ -329,8 +349,8 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 			'text-halo-width': 1
 			//'text-emissive-strength': 1
 		},
-		filter: ['all', ['!', ['any', ['==', 3, ['get', 'stop_route_type']], ['all', ['>=', ['get', 'stop_route_type'], 200], ['<=', ['get', 'stop_route_type'], 209]]]], ['!=', 2, ['get', 'stop_route_type']]],
-		minzoom: 9
+		filter: ['all', ['!=', ['get', 'context_label_terminal'], true], ['!', ['any', ['==', 3, ['get', 'stop_route_type']], ['all', ['>=', ['get', 'stop_route_type'], 200], ['<=', ['get', 'stop_route_type'], 209]]]], ['!=', 2, ['get', 'stop_route_type']]],
+		minzoom: 7
 	});
 
 	map.addLayer({
@@ -356,7 +376,8 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 		type: 'symbol',
 		source: 'stops_context',
 		layout: {
-			'text-field': ['get', 'label'],
+			'text-field': contextStopLabelText(3),
+			'symbol-sort-key': ['number', ['get', 'context_label_sort_key'], 0],
 			//'text-field': ['coalesce', ['get', 'route_types']],
 			'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
 			'text-size': ['interpolate', ['linear'], ['zoom'], 4, 9, 6, 10, 9, 12, 10, 14],
@@ -379,8 +400,33 @@ export async function makeContextLayerDataset(map: maplibregl.Map) {
 			'text-halo-width': 1
 			//'text-emissive-strength': 1
 		},
-		filter: ['all', ['==', 2, ['get', 'stop_route_type']]],
+		filter: ['all', ['!=', ['get', 'context_label_terminal'], true], ['==', 2, ['get', 'stop_route_type']]],
 		minzoom: 3
+	});
+
+	// Termini are eligible from their mode's minimum zoom and are placed above
+	// intermediate labels. Opposite anchors also separate the two timed visits
+	// of a trip that starts and ends at the same coordinate.
+	map.addLayer({
+		id: 'contextstops_terminal_label',
+		type: 'symbol',
+		source: 'stops_context',
+		filter: ['==', ['get', 'context_label_terminal'], true],
+		minzoom: 3,
+		layout: {
+			'text-field': contextStopLabelText(13),
+			'text-font': ['Arimo-Bold'],
+			'text-size': ['interpolate', ['linear'], ['zoom'], 3, 9, 7, 10, 10, 11, 14, 14],
+			'text-anchor': ['case', ['==', ['get', 'context_label_terminal_end'], true], 'right', 'left'],
+			'text-radial-offset': 0.35,
+			'text-allow-overlap': true,
+			'text-ignore-placement': false
+		},
+		paint: {
+			'text-color': darkMode ? '#ffffff' : '#1a1a1a',
+			'text-halo-color': darkMode ? '#1a1a1a' : '#dadada',
+			'text-halo-width': 1
+		}
 	});
 
 	map.addSource('redpin', {
@@ -651,10 +697,13 @@ export async function makeContextLayerDots(map: maplibregl.Map) {
 
 export function changeContextTheme(map: maplibregl.Map, darkMode: boolean) {
 	map.setPaintProperty('contextlinebacking', 'line-color', darkMode ? '#111133' : '#ffffff');
-	map.setPaintProperty('contextbusstops_label', 'text-color', darkMode ? '#ffffff' : '#1a1a1a');
-	map.setPaintProperty(
+	for (const layer of [
 		'contextbusstops_label',
-		'text-halo-color',
-		darkMode ? '#1a1a1a' : '#dadada'
-	);
+		'contextmetrostops_label',
+		'contextrailstops_label',
+		'contextstops_terminal_label'
+	]) {
+		map.setPaintProperty(layer, 'text-color', darkMode ? '#ffffff' : '#1a1a1a');
+		map.setPaintProperty(layer, 'text-halo-color', darkMode ? '#1a1a1a' : '#dadada');
+	}
 }
