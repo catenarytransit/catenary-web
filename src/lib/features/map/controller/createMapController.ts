@@ -7,6 +7,7 @@ import { configureMapLibreWorkers } from '../configureMapLibreWorkers';
 import { get, writable, type Readable, type Writable } from 'svelte/store';
 import { getOptimalPixelRatio } from '$components/maplibre_starter';
 import { setupMap } from './setupMap';
+import { loadTileBoundaryPreference, tileBoundariesEnabled } from './tileBoundaryDebug';
 import { layerspercategory } from '$components/layernames';
 import { add_image_pedestrian_pattern } from '$components/pedestrian_layer';
 import { switch_orm_layers } from '$components/openrailwaymap';
@@ -259,6 +260,10 @@ export function createMapController(
 
 		const currentMap = map;
 		map_pointer_store.set(currentMap);
+		loadTileBoundaryPreference(searchParams);
+		subscriptions.push(tileBoundariesEnabled.subscribe((enabled) => {
+			currentMap.showTileBoundaries = enabled;
+		}));
 		subscriptions.push(activeItineraries.subscribe(() => refreshDirections(currentMap)));
 		subscriptions.push(activeItineraryIndex.subscribe(() => refreshDirections(currentMap)));
 		subscriptions.push(selectedTransferItineraryIndex.subscribe(() => refreshDirections(currentMap)));
@@ -284,10 +289,6 @@ export function createMapController(
 		configureMapLoad(currentMap);
 		configureMapEvents(currentMap);
 		addMarkedPoint(currentMap, searchParams);
-
-		if (searchParams.has('tilebounds')) {
-			currentMap.showTileBoundaries = true;
-		}
 
 		if (!rtlPluginConfigured) {
 			maplibregl.setRTLTextPlugin('/mapbox-gl-rtl-text.min.js', true);
