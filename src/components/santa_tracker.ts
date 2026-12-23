@@ -9,6 +9,8 @@
  */
 
 import * as maplibregl from 'maplibre-gl';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 
 interface SantaApiResponse {
 	status: string;
@@ -38,7 +40,6 @@ const SANTA_API_URL = 'https://santa-api.appspot.com/info?client=web';
 const SANTA_SOURCE_ID = 'santa-location';
 const SANTA_LAYER_ID = 'santa-marker';
 const ROUTE_SOURCE_ID = 'santa-route-line';
-const ROUTE_LAYER_ID = 'santa-route-path';
 
 let processingIntervalId: number | null = null;
 let currentMap: maplibregl.Map | null = null;
@@ -112,7 +113,7 @@ async function initializeData(): Promise<boolean> {
 		routeDestinations = destinations;
 		console.log(`🎅 Loaded ${destinations.length} destinations.`);
 
-		drawRoutePath();
+		updateRouteSource();
 		return true;
 	} catch (e) {
 		console.error('🎅 Error initializing Santa data:', e);
@@ -121,9 +122,9 @@ async function initializeData(): Promise<boolean> {
 }
 
 /**
- * Draw the full route line on the map
+ * Keep the full route geometry loaded without rendering a line layer.
  */
-function drawRoutePath() {
+function updateRouteSource() {
 	if (!currentMap || routeDestinations.length === 0) return;
 
 	// Create LineString coordinates
@@ -151,28 +152,6 @@ function drawRoutePath() {
 			},
 			properties: {}
 		});
-	}
-
-	// Add Layer
-	if (!currentMap.getLayer(ROUTE_LAYER_ID)) {
-		currentMap.addLayer(
-			{
-				id: ROUTE_LAYER_ID,
-				type: 'line',
-				source: ROUTE_SOURCE_ID,
-				layout: {
-					'line-join': 'round',
-					'line-cap': 'round'
-				},
-				paint: {
-					'line-color': '#c41e3a', // Santa Red
-					'line-width': 2,
-					'line-opacity': 0.6,
-					'line-dasharray': [1, 2] // Dashed line
-				}
-			},
-			SANTA_LAYER_ID
-		); // Draw beneath the Santa marker
 	}
 }
 
@@ -251,7 +230,7 @@ function updateSantaSource() {
 						coordinates: pos
 					},
 					properties: {
-						name: 'Santa Claus'
+						name: get(_)('santa_name')
 					}
 				}
 			]
@@ -285,7 +264,7 @@ function initializeSantaLayer(map: maplibregl.Map): void {
 					'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.4, 10, 0.8],
 					'icon-allow-overlap': true,
 					'icon-ignore-placement': true,
-					'text-field': '🎅 Santa',
+					'text-field': ['concat', '🎅 ', ['get', 'name']],
 					'text-font': ['Arimo-Bold'],
 					'text-size': 14,
 					'text-offset': [0, 1.5],
