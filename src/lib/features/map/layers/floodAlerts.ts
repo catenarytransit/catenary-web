@@ -9,6 +9,35 @@ const source = 'flood-alerts';
 const points = 'flood-alert-points';
 const icon = 'flood-alert-icon';
 const url = 'https://raw.githubusercontent.com/catenarytransit/weather-alerts-mirror/main/alerts-on-screen.geojson';
+const MIN_ZOOM = 10;
+
+type ViewBounds = { west: number; south: number; east: number; north: number };
+
+// Conservative bounds including coastal waters and separate NWS coverage regions.
+// Alaska's west/east span is intentionally unwrapped across the antimeridian.
+const US_ALERT_REGIONS: ViewBounds[] = [
+	{ west: -126, south: 24, east: -65, north: 50 },
+	{ west: 170, south: 50, east: 232, north: 72 },
+	{ west: -162, south: 18, east: -154, north: 23 },
+	{ west: -69, south: 17, east: -64, north: 19 },
+	{ west: 143, south: 12, east: 147, north: 22 },
+	{ west: -172, south: -15, east: -168, north: -10 }
+];
+
+export function floodViewportEligible(zoom: number, bounds: ViewBounds): boolean {
+	if (!Number.isFinite(zoom) || zoom < MIN_ZOOM ||
+		!Object.values(bounds).every(Number.isFinite) || bounds.south > bounds.north) return false;
+	const east = bounds.east < bounds.west
+		? bounds.east + 360 * Math.ceil((bounds.west - bounds.east) / 360)
+		: bounds.east;
+	return US_ALERT_REGIONS.some(region => {
+		if (bounds.north < region.south || bounds.south > region.north) return false;
+		// Check longitude overlap in any rendered world copy.
+		const firstCopy = Math.ceil((bounds.west - region.east) / 360);
+		const lastCopy = Math.floor((east - region.west) / 360);
+		return firstCopy <= lastCopy;
+	});
+}
 
 // ArcGIS uses lowercase fields; the archive can retain uppercase fields.
 function alertTime(value: unknown): number {
@@ -41,10 +70,13 @@ export function alertFeatureUrl(properties: Feature['properties']): string | nul
 export function installFloodAlerts(map: Map) {
 	let data: FeatureCollection = { type: 'FeatureCollection', features: [] };
 	let disposed = false;
-	let busy = false;
+	let active = false;
+	let ready = false;
+	let request: AbortController | null = null;
+	let tick: number | undefined;
+	let poll: number | undefined;
 	let lastActive: Feature<Geometry>[] = [];
 	let dark = false;
-	const controller = new AbortController();
 	const unsubscribe = darkMode.subscribe(value => {
 		dark = value;
 		if (map.getLayer(weatherSymbol)) {
@@ -64,17 +96,59 @@ export function installFloodAlerts(map: Map) {
 		(map.getSource(source) as GeoJSONSource | undefined)?.setData(active);
 		(map.getSource(points) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: markers });
 	}
+	function eligible() {
+		const zoom = map.getZoom();
+		if (zoom < MIN_ZOOM) return false;
+		const bounds = map.getBounds();
+		return floodViewportEligible(zoom, {
+			west: bounds.getWest(), south: bounds.getSouth(),
+			east: bounds.getEast(), north: bounds.getNorth()
+		});
+	}
 	async function refresh() {
-		if (busy || disposed || !map.getSource(source)) return;
-		busy = true;
+		if (!active || request || disposed || !eligible() || !map.getSource(source)) return;
+		const controller = new AbortController();
+		request = controller;
+		const current = () => !disposed && active && request === controller &&
+			!controller.signal.aborted && eligible();
 		try {
 			const response = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
+			if (!current()) return; // Do not parse the response outside the visible region.
 			if (!response.ok) throw new Error('Weather alert feed: ' + response.status);
 			const next = await response.json();
+			if (!current()) return;
 			if (next.type !== 'FeatureCollection' || !Array.isArray(next.features)) throw new Error('Invalid alert feed');
-			if (!disposed) { data = next; render(); }
-		} catch (error) { if (!disposed) console.warn('Weather alerts unavailable', error); }
-		finally { busy = false; }
+			data = next;
+			render();
+		} catch (error) { if (current()) console.warn('Weather alerts unavailable', error); }
+		finally { if (request === controller) request = null; }
+	}
+	function deactivate() {
+		active = false;
+		request?.abort();
+		request = null;
+		window.clearInterval(tick);
+		window.clearInterval(poll);
+		tick = poll = undefined;
+		// Release both the downloaded geometry and its rendered copies.
+		data = { type: 'FeatureCollection', features: [] };
+		lastActive = [];
+		if (!disposed) {
+			(map.getSource(source) as GeoJSONSource | undefined)?.setData(data);
+			(map.getSource(points) as GeoJSONSource | undefined)?.setData(data);
+		}
+	}
+	function updateViewport() {
+		if (!ready || disposed) return;
+		if (!eligible()) {
+			if (active) deactivate();
+			return;
+		}
+		if (active) return;
+		active = true;
+		tick = window.setInterval(render, 1000);
+		poll = window.setInterval(() => void refresh(), 60_000);
+		void refresh();
 	}
 	async function setup() {
 		const image = await map.loadImage('/icons/red-exclaim-circle.png');
@@ -82,26 +156,25 @@ export function installFloodAlerts(map: Map) {
 		if (!map.hasImage(icon)) map.addImage(icon, image.data);
 		map.addSource(source, { type: 'geojson', data });
 		map.addSource(points, { type: 'geojson', data });
-		map.addLayer({ id: outline, type: 'line', source, minzoom: 10,
+		map.addLayer({ id: outline, type: 'line', source, minzoom: MIN_ZOOM,
 			filter: ['==', ['geometry-type'], 'Polygon'],
 			paint: { 'line-color': '#dd3333', 'line-width': 2 } });
-		map.addLayer({ id: weatherSymbol, type: 'symbol', source: points, minzoom: 10,
+		map.addLayer({ id: weatherSymbol, type: 'symbol', source: points, minzoom: MIN_ZOOM,
 			layout: { 'icon-image': icon, 'icon-size': 20 / image.data.width,
 				'text-field': ['get', 'prod_type'], 'text-font': ['Arimo-Bold'],
 				'text-anchor': 'left', 'text-offset': [1, 0], 'text-size': 13,
 				'icon-allow-overlap': true, 'text-allow-overlap': true },
 			paint: { 'text-color': dark ? '#ffaaaa' : '#990000',
 				'text-halo-color': dark ? '#202020' : '#ffffff', 'text-halo-width': 1 } });
-		void refresh();
+		ready = true;
+		updateViewport();
 	}
-	const tick = window.setInterval(() => { if (!disposed && map.getSource(source)) render(); }, 1000);
-	const poll = window.setInterval(() => void refresh(), 60_000);
+	map.on('move', updateViewport);
 	map.on('remove', () => {
 		disposed = true;
-		controller.abort();
+		map.off('move', updateViewport);
+		deactivate();
 		unsubscribe();
-		window.clearInterval(tick);
-		window.clearInterval(poll);
 	});
 	void setup().catch(error => { if (!disposed) console.warn('Weather alert layer unavailable', error); });
 }

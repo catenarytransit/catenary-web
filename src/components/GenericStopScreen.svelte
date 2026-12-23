@@ -46,6 +46,7 @@
 	import { IDFM_CHATEAU_ID, isRatpRoute } from '../utils/ratp_utils';
 	import MtaBullet from './mtabullet.svelte';
 	import { booleanPointInPolygon, point } from '@turf/turf';
+	import { createSwissStyleChecker } from '$lib/features/departures/swissStyle';
 	import RatpBullet from './ratpbullet.svelte';
 	import DatePicker from './DatePicker.svelte';
 	import ServiceAlerts from './serviceAlerts.svelte';
@@ -103,8 +104,9 @@ $: {
 
 	let eurostyle_geojson: any = null;
 	let is_inside_eurostyle: boolean = false;
-	let switzerland_geojson: any = null;
 	let is_inside_switzerland: boolean = false;
+	let swissStyleMounted = false;
+	const swissStyle = createSwissStyleChecker(inside => (is_inside_switzerland = inside));
 
 	let show_gtfs_ids = get(show_gtfs_ids_store);
 
@@ -1004,29 +1006,14 @@ $: {
 		}
 	}
 
-	function checkSwitzerland(lat: number | null, lng: number | null) {
-		if (!switzerland_geojson || lat == null || lng == null) return;
-		try {
-			const pt = point([lng, lat]);
-			let inside = false;
-			for (const feature of switzerland_geojson.features) {
-				if (booleanPointInPolygon(pt, feature)) {
-					inside = true;
-					break;
-				}
-			}
-			is_inside_switzerland = inside;
-		} catch (e) {
-			console.error('Error checking switzerland inclusion', e);
-		}
-	}
 
 	$: {
 		checkEurostyle(displayLat, displayLon);
-		checkSwitzerland(displayLat, displayLon);
+		if (swissStyleMounted) swissStyle.check(displayLat, displayLon);
 	}
 
 	onMount(() => {
+		swissStyleMounted = true;
 		current_time = Date.now();
 		const tick = setInterval(() => (current_time = Date.now()), 500);
 
@@ -1038,20 +1025,14 @@ $: {
 			})
 			.catch((e) => console.error('Failed to load eurostyle geojson', e));
 
-		fetch('/switzerland.geojson')
-			.then((res) => res.json())
-			.then((data) => {
-				switzerland_geojson = data;
-				checkSwitzerland(displayLat, displayLon);
-			})
-			.catch((e) => console.error('Failed to load switzerland geojson', e));
-
 		const map = get(map_pointer_store);
 
 		// Start global refresher
 		refreshTimer = setInterval(refreshAllPages, PAGE_REFRESH_MS);
 
 		return () => {
+			swissStyleMounted = false;
+			swissStyle.dispose();
 			clearInterval(tick);
 			clearInterval(refreshTimer);
 			const global_map_pointer = get(map_pointer_store);

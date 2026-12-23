@@ -47,6 +47,7 @@
 	import type { Writable } from 'svelte/store';
 	import * as maplibregl from 'maplibre-gl';
 	import { booleanPointInPolygon, point } from '@turf/turf';
+	import { createSwissStyleChecker } from '$lib/features/departures/swissStyle';
 	import TidbitSidebarCard from './SidebarParts/tidbits.svelte';
 	import StationScreenTrainRowCompact from './StationScreenTrainRowCompact.svelte';
 	import DatePicker from './DatePicker.svelte';
@@ -75,8 +76,8 @@
 
 	export let is_inside_eurostyle = false;
 	export let is_inside_switzerland = false;
+	const swissStyle = createSwissStyleChecker(inside => (is_inside_switzerland = inside));
 	let eurostyle_geojson: any = null;
-	let switzerland_geojson: any = null;
 
 	const TIME_CUTOFF = 64800;
 	const TIME_PREVIOUS_CUTOFF = 10 * 60;
@@ -434,15 +435,6 @@
 				})
 				.catch((e) => console.error('Failed to load eurostyle geojson', e));
 
-			fetch('/switzerland.geojson')
-				.then((res) => res.json())
-				.then((data) => {
-					switzerland_geojson = data;
-					let ref = currentReferenceCoord();
-					if (ref) checkSwitzerland(ref.lat, ref.lng);
-				})
-				.catch((e) => console.error('Failed to load switzerland geojson', e));
-
 			if (current_nearby_pick_state == 1) {
 				const map = get(map_pointer_store);
 				if (map) {
@@ -477,6 +469,7 @@
 			}, 300);
 
 			return () => {
+				swissStyle.dispose();
 				clearInterval(interval);
 				if (clock_interval) clearInterval(clock_interval);
 				if (timeout_first_attempt) clearInterval(timeout_first_attempt);
@@ -602,6 +595,7 @@
 			applyNearbySnapshot({ long_distance: [], local: [], routes: {}, stops: {} });
 		}
 		if (!coord) {
+			swissStyle.check(null, null);
 			loading = false;
 			first_attempt_sent = false;
 			return;
@@ -609,7 +603,7 @@
 
 		const { lat, lng } = coord;
 		checkEurostyle(lat, lng);
-		checkSwitzerland(lat, lng);
+		swissStyle.check(lat, lng);
 		first_attempt_sent = true;
 		loading = true;
 		const controller = new AbortController();
@@ -663,23 +657,6 @@
 			is_inside_eurostyle = inside;
 		} catch (e) {
 			console.error('Error checking eurostyle inclusion', e);
-		}
-	}
-
-	function checkSwitzerland(lat: number, lng: number) {
-		if (!switzerland_geojson) return;
-		try {
-			const pt = point([lng, lat]);
-			let inside = false;
-			for (const feature of switzerland_geojson.features) {
-				if (booleanPointInPolygon(pt, feature)) {
-					inside = true;
-					break;
-				}
-			}
-			is_inside_switzerland = inside;
-		} catch (e) {
-			console.error('Error checking switzerland inclusion', e);
 		}
 	}
 </script>

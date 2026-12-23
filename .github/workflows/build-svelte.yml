@@ -21,5 +21,7 @@ jobs:
         run: bun install
       - name: Test IP geolocation
         run: npm run test:geoip
+      - name: Test regional data loading
+        run: bun run test:unit --run src/lib/features/departures/swissStyle.test.ts src/lib/features/map/layers/floodAlerts.test.ts
       - name: Build
         run: bun run build
