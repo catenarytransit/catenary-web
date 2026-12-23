@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { _ } from 'svelte-i18n';
+	import { routingModeLabel } from '$lib/features/directions/routingModeLabel';
 	import { itineraryDisplaySegments, allocateTimelinePercentages, itineraryPreviewTimeGroups, formatJourneyDuration, formatWalkSegment, formatJourneyTime, formatRealtimeDelay, isStreetLeg, journeySegmentLabel, type EdelweissItinerary } from '$lib/features/directions/edelweiss';
 	import JourneyRouteBadge from '$components/JourneyRouteBadge.svelte';
 
@@ -22,7 +24,7 @@
 </script>
 
 <div class="min-w-0 w-full">
-	<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2" aria-label="Journey times">
+	<div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2" aria-label={$_('routing_journey_details')}>
 		<div class="flex min-w-0 items-baseline justify-start gap-x-2.5 sm:gap-x-3">
 			{#each timeGroups.departure as marker}
 				<time datetime={marker.time} class={`shrink-0 whitespace-nowrap ${(marker.time === itinerary.startTime) ? 'text-sm font-bold' : 'text-xs font-normal text-gray-600 dark:text-gray-300'}`}>{formatJourneyTime(marker.time)}</time>
@@ -38,10 +40,10 @@
 			{/each}
 		</div>
 	</div>
-				<div class="mt-3 w-full max-w-full" use:measureTimeline aria-label="Journey segments">
+				<div class="mt-3 w-full max-w-full" use:measureTimeline aria-label={$_('routing_journey_details')}>
 					<div class="flex w-full min-w-0 items-start overflow-hidden">
 						{#each segments as segment, segmentIndex}
-							<div class="min-w-0 shrink-0 overflow-hidden" style:width={`${widths[segmentIndex]}%`} role="group" aria-label={segment.transfer ? 'Transfer' : segment.walking ? `${segment.mode === 'BIKE' ? 'Cycle' : 'Walk'} ${formatWalkSegment(segment)}` : segment.routeName || segment.nationalRailTrainNumber ? `${segment.mode} ${journeySegmentLabel(segment)}` : segment.mode}>
+							<div class="min-w-0 shrink-0 overflow-hidden" style:width={`${widths[segmentIndex]}%`} role="group" aria-label={segment.transfer ? $_('routing_transfer') : segment.walking ? `${segment.mode === 'BIKE' ? $_('routing_cycle') : $_('routing_walk')} ${formatWalkSegment(segment)}` : segment.routeName || segment.nationalRailTrainNumber ? `${routingModeLabel(segment.mode, $_)} ${journeySegmentLabel(segment)}` : routingModeLabel(segment.mode, $_)}>
 								<div class="flex h-6 w-full min-w-0 items-center gap-1">
 									{#if !segment.transfer}
 										{#if segment.walking}
@@ -57,7 +59,7 @@
 									{/if}
 								</div>
 								{#if !segment.transfer}
-									<div class="mt-1 flex min-h-5 w-full min-w-0 items-start justify-start overflow-hidden whitespace-nowrap text-xs" title={segment.walking ? formatWalkSegment(segment) : journeySegmentLabel(segment)}>
+									<div class="mt-1 flex min-h-5 w-full min-w-0 items-start justify-start overflow-hidden whitespace-nowrap text-xs" title={segment.walking ? formatWalkSegment(segment) : segment.routeName || segment.nationalRailTrainNumber ? journeySegmentLabel(segment) : routingModeLabel(segment.mode, $_)}>
 										{#if segment.walking}
 											<span class="truncate text-gray-600 dark:text-gray-300">{formatWalkSegment(segment)}</span>
 										{:else}

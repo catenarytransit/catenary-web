@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { _ } from 'svelte-i18n';
 	import { data_stack_store } from '$root/globalstores';
 	import { StackInterface, TripPlannerStack } from './stackenum';
 	import {
@@ -33,7 +34,7 @@
 	}
 </script>
 
-<div class="catenary-scroll mx-1 my-2 flex gap-2 overflow-x-auto" role="group" aria-label="Plan a journey from or to this place">
+<div class="catenary-scroll mx-1 my-2 flex gap-2 overflow-x-auto" role="group" aria-label={$_('routing_directions')}>
 	<button
 		type="button"
 		disabled={!available}
@@ -43,7 +44,7 @@
 		<svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
 			<path d="M16,12 L23,12 M16,12 A7,7 0,1 0,2 12 A7,7 0,1 0,16 12 M12.5,12 A3.5,3.5 0,1 0,5.5 12 A3.5,3.5 0,1 0,12.5 12" />
 		</svg>
-		As origin
+		{$_('routing_as_origin')}
 	</button>
 	<button
 		type="button"
@@ -55,6 +56,6 @@
 			<path fill="none" stroke="currentColor" stroke-width="1.5" d="M1,12 L8,12 M22,12 A7,7 0,1 0,8 12 A7,7 0,1 0,22 12" />
 			<path fill="currentColor" d="M18.5,12 A3.5,3.5 0,1 0,11.5 12 A3.5,3.5 0,1 0,18.5 12" />
 		</svg>
-		As destination
+		{$_('routing_as_destination')}
 	</button>
 </div>

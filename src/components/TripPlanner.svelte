@@ -179,10 +179,23 @@
 		selectedTransferItineraryIndex.set(cachedSession.transferRoute);
 	}
 
+	// Synthetic labels are translated for display, not stored in URLs or recent locations.
+	function displayLocationName(location: DirectionsLocation, translate: typeof $_): string {
+		if (location.key === 'user:location') return translate('routing_your_location');
+		if (/^map:(coordinate|origin|destination):/.test(location.key)) return translate('routing_dropped_pin');
+		if (location.key.startsWith('url:')) {
+			if (location.name === 'Dropped pin') return translate('routing_dropped_pin');
+			if (location.name === 'Your location') return translate('routing_your_location');
+			if (location.key === 'url:from' && location.name === 'Start') return translate('routing_start');
+			if (location.key === 'url:to' && location.name === 'Destination') return translate('routing_destination');
+		}
+		return location.name;
+	}
+
 	function makeEndpointMarker(field: Field, map: MapLibreMap, selected: DirectionsLocation): Marker {
 		const element = document.createElement('img');
 		element.src = field === 'origin' ? '/icons/start_point.svg' : '/icons/end_point.svg';
-		element.alt = field === 'origin' ? 'Drag starting point' : 'Drag destination';
+		element.alt = field === 'origin' ? $_('routing_start') : $_('routing_destination');
 		element.draggable = false;
 		element.style.width = '16px';
 		element.style.height = '16px';
@@ -382,7 +395,7 @@
 			});
 		} catch (error) {
 			if (!current.signal.aborted && id === routeRequestId)
-				routingError = error instanceof Error ? error.message : 'Routing request failed';
+				routingError = error instanceof Error ? error.message : String(error);
 		} finally {
 			if (id === routeRequestId) routingLoading = false;
 		}
@@ -431,7 +444,7 @@
 			}
 		} catch (error) {
 			if (!controller.signal.aborted && id === routeRequestId)
-				routingError = error instanceof Error ? error.message : 'Unable to load connections';
+				routingError = error instanceof Error ? error.message : String(error);
 		} finally {
 			if (routeRequestId === id) {
 				if (earlier) {
@@ -528,7 +541,8 @@
 		highlighted = -1;
 		suggestions = [];
 		searchError = false;
-		const text = (field === 'origin' ? origin : destination).trim();
+		const selected = field === 'origin' ? originSelection : destinationSelection;
+		const text = (selected ? displayLocationName(selected, $_) : field === 'origin' ? origin : destination).trim();
 		const id = ++requestId;
 		if (!text) {
 			suggestions = emptyFieldSuggestions(field);
@@ -663,15 +677,15 @@
 	<link rel="preload" as="image" href="/icons/sbb/SBB_EC_Logo.svg" />
 </svelte:head>
 
-<section aria-label="Directions / Trip Planner" class="relative flex h-full min-h-0 flex-col overflow-hidden">
+<section aria-label={$_('routing_directions')} class="relative flex h-full min-h-0 flex-col overflow-hidden">
 	<div class="catenary-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4" class:hidden={detailsIndex !== null} aria-hidden={detailsIndex !== null}>
 	<div use:portalToMobileViewport class="relative z-50 mb-4 rounded-xl bg-white text-gray-900 max-md:fixed max-md:inset-x-3 max-md:top-[max(0.5rem,env(safe-area-inset-top))] max-md:mb-0 max-md:border max-md:border-gray-200 max-md:p-3 max-md:shadow-xl dark:bg-gray-900 dark:text-white dark:max-md:border-gray-700" class:hidden={detailsIndex !== null}>
 	<div class="mb-4 flex items-center justify-between max-md:mb-2">
-		<h2 class="text-lg font-semibold max-md:sr-only">Directions</h2>
-		<button type="button" on:click={closeDirections} aria-label="Back from directions" class="inline-flex items-center gap-1 rounded-full px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-800">
+		<h2 class="text-lg font-semibold max-md:sr-only">{$_('routing_directions')}</h2>
+		<button type="button" on:click={closeDirections} aria-label={$_('routing_back')} class="inline-flex items-center gap-1 rounded-full px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-800">
 			<span class="material-symbols-outlined" aria-hidden="true"><span class="max-md:hidden">close</span><span class="md:hidden">arrow_back</span></span>
-			<span class="text-sm max-md:hidden">Exit</span>
-			<span class="text-sm md:hidden">Back</span>
+			<span class="text-sm max-md:hidden">{$_('routing_exit')}</span>
+			<span class="text-sm md:hidden">{$_('routing_back')}</span>
 		</button>
 	</div>
 
@@ -688,7 +702,7 @@
 				<input
 					id="routing-origin"
 					type="text"
-					value={origin}
+					value={originSelection ? displayLocationName(originSelection, $_) : origin}
 					on:input={(event) => updateField('origin', event.currentTarget.value)}
 					on:focus={() => querySuggestions('origin')}
 					on:keydown={(event) => handleKeydown(event, 'origin')}
@@ -696,7 +710,7 @@
 					aria-autocomplete="list"
 					aria-expanded={activeField === 'origin'}
 					aria-controls="directions-suggestions"
-					placeholder="Search start or click on the map"
+					placeholder={$_('routing_search_start')}
 					class="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700"
 				/>
 			</div>
@@ -705,7 +719,7 @@
 				<input
 					id="routing-destination"
 					type="text"
-					value={destination}
+					value={destinationSelection ? displayLocationName(destinationSelection, $_) : destination}
 					on:input={(event) => updateField('destination', event.currentTarget.value)}
 					on:focus={() => querySuggestions('destination')}
 					on:keydown={(event) => handleKeydown(event, 'destination')}
@@ -713,15 +727,15 @@
 					aria-autocomplete="list"
 					aria-expanded={activeField === 'destination'}
 					aria-controls="directions-suggestions"
-					placeholder="Search destination or click on the map"
+					placeholder={$_('routing_search_destination')}
 					class="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700"
 				/>
 			</div>
 			<button
 				type="button"
 				on:click={swapEndpoints}
-				aria-label="Swap start and destination"
-				title="Swap start and destination"
+				aria-label={$_('routing_swap')}
+				title={$_('routing_swap')}
 				class="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
 			>
 				<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span>
@@ -733,7 +747,7 @@
 			<div
 				id="directions-suggestions"
 				role="listbox"
-				aria-label="Location suggestions"
+				aria-label={$_('routing_search_suggestions')}
 				class="catenary-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900"
 			>
 				{#each suggestions as suggestion, index (suggestion.key)}
@@ -752,26 +766,26 @@
 							<img src={directionsLocationIcon(suggestion, !(activeField === 'origin' ? origin : destination).trim())} alt="" aria-hidden="true" class="h-5 w-5 shrink-0 object-contain brightness-0 dark:invert" />
 						{/if}
 						<span class="min-w-0 flex-1 truncate">
-							<span class="font-medium">{suggestion.name}</span>
+							<span class="font-medium">{displayLocationName(suggestion, $_)}</span>
 							{#if suggestion.address}<span class="text-gray-500 dark:text-gray-400">, {suggestion.address}</span>{/if}
 						</span>
 					</button>
 				{/each}
-				{#if loading}<p class="px-3 py-2 text-xs text-gray-500" role="status">Searching locations…</p>{/if}
-				{#if searchError}<p class="px-3 py-2 text-xs text-red-600" role="status">Unable to load location suggestions.</p>{/if}
+				{#if loading}<p class="px-3 py-2 text-xs text-gray-500" role="status">{$_('routing_search_loading')}</p>{/if}
+				{#if searchError}<p class="px-3 py-2 text-xs text-red-600" role="status">{$_('routing_search_failed')}</p>{/if}
 			</div>
 		{/if}
 	</div>
 	</div>
-	<div class="mt-3" role="group" aria-label="Journey time preference">
-		<div class="relative mb-3 grid grid-cols-2 rounded-full bg-gray-100 p-1 dark:bg-gray-800" role="group" aria-label="Depart by or arrive by">
+	<div class="mt-3" role="group" aria-label={timeMode === 'arrive' ? $_('routing_arrival_datetime') : $_('routing_departure_datetime')}>
+		<div class="relative mb-3 grid grid-cols-2 rounded-full bg-gray-100 p-1 dark:bg-gray-800" role="group" aria-label={timeMode === 'arrive' ? $_('routing_arrival_datetime') : $_('routing_departure_datetime')}>
 			<div aria-hidden="true" class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm transition-transform duration-200 ease-out dark:bg-gray-700 {timeMode === 'arrive' ? 'translate-x-full' : ''}"></div>
 			<button type="button" aria-pressed={timeMode === 'depart'} on:click={() => chooseTimeMode('depart')}
-				class="relative z-10 rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 {timeMode === 'depart' ? 'text-gray-950 dark:text-white' : 'text-gray-500 dark:text-gray-300'}">Depart by</button>
+				class="relative z-10 rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 {timeMode === 'depart' ? 'text-gray-950 dark:text-white' : 'text-gray-500 dark:text-gray-300'}">{$_('routing_depart_by')}</button>
 			<button type="button" aria-pressed={timeMode === 'arrive'} on:click={() => chooseTimeMode('arrive')}
-				class="relative z-10 rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 {timeMode === 'arrive' ? 'text-gray-950 dark:text-white' : 'text-gray-500 dark:text-gray-300'}">Arrive by</button>
+				class="relative z-10 rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 {timeMode === 'arrive' ? 'text-gray-950 dark:text-white' : 'text-gray-500 dark:text-gray-300'}">{$_('routing_arrive_by')}</button>
 		</div>
-		<p class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">{timeMode === 'arrive' ? 'Arrival date and time' : 'Departure date and time'}</p>
+		<p class="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">{timeMode === 'arrive' ? $_('routing_arrival_datetime') : $_('routing_departure_datetime')}</p>
 		<DatePicker
 			bind:unixTime={departure}
 			bind:isNow={departNow}
@@ -797,30 +811,30 @@
 				<span class="material-symbols-outlined text-lg" class:text-cyan-700={streetMode === 'BIKE'} class:dark:text-cyan-300={streetMode === 'BIKE'} class:text-gray-400={streetMode !== 'BIKE'}>directions_bike</span>
 			</span>
 			<span class="relative min-w-0 text-sm font-medium text-gray-700 dark:text-gray-200">
-				Speed &amp; distance options
+				{$_('routing_speed_distance')}
 				{#if travelOptionsCustomized}<span class="absolute -right-2 -top-1 h-1.5 w-1.5 rounded-full bg-blue-500" aria-hidden="true"></span>{/if}
 			</span>
 			<span class="material-symbols-outlined ml-auto text-lg text-gray-500 dark:text-gray-400" aria-hidden="true">{travelOptionsExpanded ? 'expand_less' : 'expand_more'}</span>
 		</button>
 		{#if travelOptionsExpanded}
-			<div id="routing-travel-options" transition:slide={{ duration: 180 }} class="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60" aria-label="Travel speed and distance options">
+			<div id="routing-travel-options" transition:slide={{ duration: 180 }} class="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60" aria-label={$_('routing_speed_distance')}>
 				<div class="mb-3 flex items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100">Travel options</h3>
-					<button type="button" on:click={() => (travelOptionsExpanded = false)} aria-label="Collapse travel options" title="Collapse travel options" class="flex h-7 w-7 items-center justify-center rounded-full text-gray-500 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-gray-300 dark:hover:bg-gray-700">
+					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100">{$_('routing_travel_options')}</h3>
+					<button type="button" on:click={() => (travelOptionsExpanded = false)} aria-label={$_('routing_travel_options')} title={$_('routing_travel_options')} class="flex h-7 w-7 items-center justify-center rounded-full text-gray-500 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-gray-300 dark:hover:bg-gray-700">
 						<span class="material-symbols-outlined text-lg" aria-hidden="true">keyboard_arrow_up</span>
 					</button>
 				</div>
-				<div class="relative grid grid-cols-2 rounded-full bg-gray-200 p-1 dark:bg-gray-700" role="group" aria-label="Walking or cycling">
+				<div class="relative grid grid-cols-2 rounded-full bg-gray-200 p-1 dark:bg-gray-700" role="group" aria-label={$_('routing_travel_options')}>
 					<div class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm transition-transform duration-200 ease-out dark:bg-gray-600" class:translate-x-full={streetMode === 'BIKE'} aria-hidden="true"></div>
 					<button type="button" class="relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-2 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700" class:text-gray-900={streetMode === 'WALK'} class:dark:text-white={streetMode === 'WALK'} class:text-gray-500={streetMode !== 'WALK'} aria-pressed={streetMode === 'WALK'} on:click={() => selectStreetMode('WALK')}>
-						<span class="material-symbols-outlined text-xl" aria-hidden="true">directions_walk</span><span class="material-symbols-outlined text-xl" aria-hidden="true">directions_run</span>Walk / run
+						<span class="material-symbols-outlined text-xl" aria-hidden="true">directions_walk</span><span class="material-symbols-outlined text-xl" aria-hidden="true">directions_run</span>{$_('routing_walk_run')}
 					</button>
 					<button type="button" class="relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700" class:text-gray-900={streetMode === 'BIKE'} class:dark:text-white={streetMode === 'BIKE'} class:text-gray-500={streetMode !== 'BIKE'} aria-pressed={streetMode === 'BIKE'} on:click={() => selectStreetMode('BIKE')}>
-						<span class="material-symbols-outlined text-xl" aria-hidden="true">directions_bike</span>Cycle
+						<span class="material-symbols-outlined text-xl" aria-hidden="true">directions_bike</span>{$_('routing_cycle')}
 					</button>
 				</div>
 				<div class="mt-3 flex items-center justify-between gap-3">
-					<label for="street-speed" class="text-sm font-medium text-gray-700 dark:text-gray-200">{streetMode === 'WALK' ? 'Walking / running pace' : 'Cycling speed'}</label>
+					<label for="street-speed" class="text-sm font-medium text-gray-700 dark:text-gray-200">{streetMode === 'WALK' ? $_('routing_walking_pace') : $_('routing_cycling_speed')}</label>
 					{#if streetMode === 'WALK'}
 						<output for="street-speed" class="flex shrink-0 flex-col items-end text-sm font-semibold tabular-nums text-cyan-800 dark:text-cyan-300">
 							<span>{formatWalkingPace(walkingPace)}</span>
@@ -844,37 +858,37 @@
 							onSpeedInput();
 						}}
 						on:change={onSpeedCommit}
-						aria-label="Walking or running speed, slower on the left and faster on the right"
+						aria-label={$_('routing_walking_pace')}
 					/>
-					<div class="flex justify-between text-xs text-gray-500 dark:text-gray-400"><span>20:00 min/km · slower</span><span>4:00 min/km · faster</span></div>
+					<div class="flex justify-between text-xs text-gray-500 dark:text-gray-400"><span>20:00 min/km · {$_('routing_slower')}</span><span>4:00 min/km · {$_('routing_faster')}</span></div>
 				{:else}
-					<input id="street-speed" class="mt-2 w-full accent-cyan-700 dark:accent-cyan-400" type="range" min="5" max="45" step="0.5" bind:value={cyclingSpeed} on:input={onSpeedInput} on:change={onSpeedCommit} aria-label="Cycling speed in kilometres per hour" />
-					<div class="flex justify-between text-xs text-gray-500 dark:text-gray-400"><span>5 km/h · slower</span><span>45 km/h · faster</span></div>
+					<input id="street-speed" class="mt-2 w-full accent-cyan-700 dark:accent-cyan-400" type="range" min="5" max="45" step="0.5" bind:value={cyclingSpeed} on:input={onSpeedInput} on:change={onSpeedCommit} aria-label={$_('routing_cycling_speed')} />
+					<div class="flex justify-between text-xs text-gray-500 dark:text-gray-400"><span>5 km/h · {$_('routing_slower')}</span><span>45 km/h · {$_('routing_faster')}</span></div>
 				{/if}
 				<div class="mt-4 space-y-3 border-t border-gray-200 pt-3 dark:border-gray-700">
 					<div>
 						<div class="flex items-center justify-between gap-2">
-							<label for="routing-access-time" class="text-sm font-medium text-gray-700 dark:text-gray-200">Maximum time to reach transit</label>
+							<label for="routing-access-time" class="text-sm font-medium text-gray-700 dark:text-gray-200">{$_('routing_max_access')}</label>
 							<output for="routing-access-time" class="shrink-0 text-sm font-semibold tabular-nums text-cyan-800 dark:text-cyan-300">{maxPreTransitMinutes} min</output>
 						</div>
-						<input id="routing-access-time" type="range" min="1" max="60" step="1" value={maxPreTransitMinutes} on:input={(event) => { maxPreTransitMinutesOverride = Number(event.currentTarget.value); onSpeedInput(); }} on:change={onSpeedCommit} class="mt-1 w-full accent-cyan-700 dark:accent-cyan-400" aria-label="Maximum minutes before boarding transit" />
+						<input id="routing-access-time" type="range" min="1" max="60" step="1" value={maxPreTransitMinutes} on:input={(event) => { maxPreTransitMinutesOverride = Number(event.currentTarget.value); onSpeedInput(); }} on:change={onSpeedCommit} class="mt-1 w-full accent-cyan-700 dark:accent-cyan-400" aria-label={$_('routing_max_access')} />
 					</div>
 					<div>
 						<div class="flex items-center justify-between gap-2">
-							<label for="routing-egress-time" class="text-sm font-medium text-gray-700 dark:text-gray-200">Maximum time after transit</label>
+							<label for="routing-egress-time" class="text-sm font-medium text-gray-700 dark:text-gray-200">{$_('routing_max_egress')}</label>
 							<output for="routing-egress-time" class="shrink-0 text-sm font-semibold tabular-nums text-cyan-800 dark:text-cyan-300">{maxPostTransitMinutes} min</output>
 						</div>
-						<input id="routing-egress-time" type="range" min="1" max="60" step="1" value={maxPostTransitMinutes} on:input={(event) => { maxPostTransitMinutesOverride = Number(event.currentTarget.value); onSpeedInput(); }} on:change={onSpeedCommit} class="mt-1 w-full accent-cyan-700 dark:accent-cyan-400" aria-label="Maximum minutes after alighting from transit" />
+						<input id="routing-egress-time" type="range" min="1" max="60" step="1" value={maxPostTransitMinutes} on:input={(event) => { maxPostTransitMinutesOverride = Number(event.currentTarget.value); onSpeedInput(); }} on:change={onSpeedCommit} class="mt-1 w-full accent-cyan-700 dark:accent-cyan-400" aria-label={$_('routing_max_egress')} />
 					</div>
 					<div>
 						<div class="flex items-center justify-between gap-2">
-							<label for="routing-direct-time" class="text-sm font-medium text-gray-700 dark:text-gray-200">Maximum direct {streetMode === 'BIKE' ? 'cycling' : 'walking'} time</label>
+							<label for="routing-direct-time" class="text-sm font-medium text-gray-700 dark:text-gray-200">{streetMode === 'BIKE' ? $_('routing_max_cycle') : $_('routing_max_walk')}</label>
 							<output for="routing-direct-time" class="shrink-0 text-sm font-semibold tabular-nums text-cyan-800 dark:text-cyan-300">{maxDirectMinutes} min</output>
 						</div>
-						<input id="routing-direct-time" type="range" min="1" max="60" step="1" bind:value={maxDirectMinutes} on:input={onSpeedInput} on:change={onSpeedCommit} class="mt-1 w-full accent-cyan-700 dark:accent-cyan-400" aria-label="Maximum minutes for a direct walk or cycle without transit" />
+						<input id="routing-direct-time" type="range" min="1" max="60" step="1" bind:value={maxDirectMinutes} on:input={onSpeedInput} on:change={onSpeedCommit} class="mt-1 w-full accent-cyan-700 dark:accent-cyan-400" aria-label={streetMode === 'BIKE' ? $_('routing_max_cycle') : $_('routing_max_walk')} />
 					</div>
 				</div>
-				<p class="mt-3 text-xs text-gray-500 dark:text-gray-400">Limits apply to the selected travel mode. Transfers between transit vehicles remain on foot.</p>
+				<p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{$_('routing_limits_help')}</p>
 			</div>
 		{/if}
 	</div>
@@ -913,31 +927,31 @@
 			{/if}
 		</div>
 	</div>
-	<div class="mt-5 flex flex-col gap-3 pb-8" aria-label="Available routes">
-		{#if routingLoading && routes.length === 0}<span class="sr-only" role="status">Finding routes…</span>{/if}
-		{#if routingError}<p role="alert" class="text-sm text-red-600">{routingError}</p>{/if}
-		{#if !routingLoading && !routingError && originSelection && destinationSelection && routes.length === 0}<p class="text-sm text-gray-500">No routes found for this journey.</p>{/if}
+	<div class="mt-5 flex flex-col gap-3 pb-8" aria-label={$_('routes')}>
+		{#if routingLoading && routes.length === 0}<span class="sr-only" role="status">{$_('routing_finding_routes')}</span>{/if}
+		{#if routingError}<p role="alert" class="text-sm text-red-600">{$_('routing_trip_failed')} <span class="block break-words">{routingError}</span></p>{/if}
+		{#if !routingLoading && !routingError && originSelection && destinationSelection && routes.length === 0}<p class="text-sm text-gray-500">{$_('routing_no_routes')}</p>{/if}
 		{#if originalRouteQuery && (routes.length > 0 || routingLoading)}
 			<button type="button" on:click={() => loadConnections('before')} disabled={!previousPageCursor || routes.length === 0 || earlierLoading || laterLoading} aria-busy={earlierLoading} class="connection-button w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 shadow-sm transition-colors enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:enabled:hover:bg-gray-700">
 				<span class="hover-content inline-flex items-center gap-2"><span class="material-symbols-outlined text-base" class:animate-spin={earlierLoading} aria-hidden="true">{earlierLoading ? 'progress_activity' : 'keyboard_arrow_up'}</span>{$_('earlier_connections')}</span>
 			</button>
-			{#if earlierLoading}<span class="sr-only" role="status">Loading earlier connections…</span>{/if}
+			{#if earlierLoading}<span class="sr-only" role="status">{$_('routing_loading_connections')}</span>{/if}
 		{/if}
 		{#if routingLoading && routes.length === 0}
-			<div role="status" aria-label="Loading connections" class="flex flex-col gap-3">
+			<div role="status" aria-label={$_('routing_loading_connections')} class="flex flex-col gap-3">
 				{#each Array(3) as _}<JourneySkeleton />{/each}
 			</div>
 		{/if}
 		{#each routes as itinerary, index (itineraryIdentity(itinerary))}
 			<div animate:flip={{ duration: 240 }} in:fly={earlierEntryMotion(itinerary)} class="journey-card w-full rounded-xl border bg-white p-3 shadow-sm transition-colors duration-300 ease-out dark:bg-gray-800 {selectedRoute === index ? 'border-cyan-700 ring-1 ring-cyan-700' : 'border-gray-200 dark:border-gray-700'}">
 				<div class="hover-content">
-					<button type="button" on:click={() => showRoute(index)} aria-pressed={selectedRoute === index} aria-expanded={expandedRoute === index} aria-label={`Preview journey ${index + 1}`} class="block w-full text-left">
+					<button type="button" on:click={() => showRoute(index)} aria-pressed={selectedRoute === index} aria-expanded={expandedRoute === index} aria-label={`${$_('routing_journey_details')} ${index + 1}`} class="block w-full text-left">
 					<JourneyPreviewTimeline {itinerary} />
 				</button>
 					{#if expandedRoute === index}
 						<div transition:slide={{ duration: 240 }} class="mt-2 flex justify-end border-t border-gray-200 pt-2 dark:border-gray-700">
 							<button type="button" on:click={() => openDetails(index)} class="inline-flex items-center gap-1 rounded-lg bg-cyan-700 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700">
-								Show details <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+								{$_('routing_show_details')} <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
 							</button>
 						</div>
 					{/if}
@@ -945,11 +959,11 @@
 			</div>
 		{/each}
 		{#if routingLoading && routes.length > 0}
-			<div role="status" aria-label="Finding more connections"><JourneySkeleton /></div>
+			<div role="status" aria-label={$_('routing_finding_routes')}><JourneySkeleton /></div>
 		{/if}
 		{#if originalRouteQuery && (routes.length > 0 || routingLoading)}
 			{#if laterLoading}
-				<div role="status" aria-label="Loading later connections" class="flex flex-col gap-3">
+				<div role="status" aria-label={$_('routing_loading_connections')} class="flex flex-col gap-3">
 					{#each Array(3) as _}<JourneySkeleton />{/each}
 				</div>
 			{/if}
@@ -960,7 +974,7 @@
 	</div>
 	</div>
 	{#if detailsIndex !== null && routes[detailsIndex]}
-		<TripItineraryDetails bind:scrollTop={detailsScrollTop} bind:expandedStops onInspectFootpaths={(stop) => { debugStop = stop; }} itinerary={routes[detailsIndex]} originName={originSelection?.name || origin} destinationName={destinationSelection?.name || destination} onBack={() => { detailsIndex = null; }} />
+		<TripItineraryDetails bind:scrollTop={detailsScrollTop} bind:expandedStops onInspectFootpaths={(stop) => { debugStop = stop; }} itinerary={routes[detailsIndex]} originName={originSelection ? displayLocationName(originSelection, $_) : origin} destinationName={destinationSelection ? displayLocationName(destinationSelection, $_) : destination} onBack={() => { detailsIndex = null; }} />
 	{/if}
 	{#if $footpathDebugEnabled && debugStop}<div class="catenary-scroll absolute bottom-3 left-3 right-3 z-40 max-h-[55%] overflow-y-auto"><FootpathDebugPanel stop={debugStop} onClose={() => { debugStop = null; }} /></div>{/if}
 </section>
