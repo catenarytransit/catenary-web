@@ -9,6 +9,8 @@
  */
 
 import * as maplibregl from 'maplibre-gl';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 
 interface SantaApiResponse {
 	status: string;
@@ -228,7 +230,7 @@ function updateSantaSource() {
 						coordinates: pos
 					},
 					properties: {
-						name: 'Santa Claus'
+						name: get(_)('santa_name')
 					}
 				}
 			]
@@ -262,7 +264,7 @@ function initializeSantaLayer(map: maplibregl.Map): void {
 					'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.4, 10, 0.8],
 					'icon-allow-overlap': true,
 					'icon-ignore-placement': true,
-					'text-field': '🎅 Santa',
+					'text-field': ['concat', '🎅 ', ['get', 'name']],
 					'text-font': ['Arimo-Bold'],
 					'text-size': 14,
 					'text-offset': [0, 1.5],
