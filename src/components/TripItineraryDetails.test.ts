@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
+import { addMessages, init, locale } from 'svelte-i18n';
+import en from '../locales/en.json';
+import fr from '../locales/fr.json';
+
+addMessages('en', en);
+addMessages('fr', fr);
+init({ fallbackLocale: 'en', initialLocale: 'en' });
+beforeEach(() => locale.set('en'));
 import TripItineraryDetails from './TripItineraryDetails.svelte';
 import JourneyPreviewTimeline from './JourneyPreviewTimeline.svelte';
 import type { EdelweissLeg } from '$lib/features/directions/edelweiss';
@@ -155,5 +163,18 @@ describe('journey time and pearl alignment regressions', () => {
 			trip.startTime, trip.legs[1].startTime, trip.legs[1].endTime, trip.endTime
 		]);
 		expect(clocks.map(match => match[2].includes('font-bold'))).toEqual([true, false, false, true]);
+	});
+});
+
+
+describe('routing localization', () => {
+	it('renders French journey details without translating real place names', () => {
+		locale.set('fr');
+		const html = details({ ...leg, intermediateStops: [{ name: 'Middle' }] }, { 0: true });
+		expect(html).toContain('Itinéraires');
+		expect(html).toContain('Infos sur le trajet');
+		expect(html).toContain('Arrêts : 1');
+		expect(html).toContain('Middle');
+		expect(html).not.toContain('Trip info');
 	});
 });

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { _ } from 'svelte-i18n';
+	import { routingModeLabel } from '$lib/features/directions/routingModeLabel';
 	import { onMount } from 'svelte';
 	import { data_stack_store } from '$root/globalstores';
 	import { StackInterface } from './stackenum';
@@ -43,10 +45,10 @@
 		]);
 	}
 
-	function placeName(leg: EdelweissLeg, end: 'from' | 'to', index: number): string {
+	function placeName(leg: EdelweissLeg, end: 'from' | 'to', index: number, translate: typeof $_): string {
 		const fallback = end === 'from'
-			? (index === 0 ? originName : 'Boarding stop')
-			: (index === itinerary.legs.length - 1 ? destinationName : 'Alighting stop');
+			? (index === 0 ? originName : translate('routing_boarding_stop'))
+			: (index === itinerary.legs.length - 1 ? destinationName : translate('routing_alighting_stop'));
 		const name = leg[end]?.name?.trim() || fallback;
 		return displayTrainStationStopName(name, shortenStops(leg));
 	}
@@ -63,8 +65,8 @@
 		return seconds === null ? '—' : `${Math.max(1, Math.round(seconds / 60))}'`;
 	}
 
-	function walkingDistance(meters: number | null): string {
-		if (meters === null || !Number.isFinite(meters)) return 'distance unavailable';
+	function walkingDistance(meters: number | null, translate: typeof $_): string {
+		if (meters === null || !Number.isFinite(meters)) return translate('routing_distance_unavailable');
 		return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
 	}
 
@@ -95,20 +97,20 @@
 
 <svelte:window on:keydown={handleKeydown} />
 
-<div use:restoreScroll on:scroll={(event) => { scrollTop = event.currentTarget.scrollTop; }} class="catenary-scroll absolute inset-0 z-30 flex min-h-0 flex-col overflow-y-auto bg-gray-100 text-gray-900 dark:bg-black dark:text-white" role="region" aria-label="Journey details">
+<div use:restoreScroll on:scroll={(event) => { scrollTop = event.currentTarget.scrollTop; }} class="catenary-scroll absolute inset-0 z-30 flex min-h-0 flex-col overflow-y-auto bg-gray-100 text-gray-900 dark:bg-black dark:text-white" role="region" aria-label={$_('routing_journey_details')}>
 	<div class="sticky top-0 z-10 bg-gray-100 px-4 pb-3 pt-3 max-md:pt-16 dark:bg-black">
-		<button bind:this={backButton} use:portalToMobileViewport type="button" on:click={onBack} class="mb-3 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 max-md:fixed max-md:left-3 max-md:top-[max(0.5rem,env(safe-area-inset-top))] max-md:z-50 max-md:mb-0 max-md:border max-md:border-gray-200 max-md:bg-white max-md:px-3 max-md:py-2 max-md:shadow-lg dark:hover:bg-gray-900 dark:max-md:border-gray-700 dark:max-md:bg-gray-900" aria-label="Back to directions">
+		<button bind:this={backButton} use:portalToMobileViewport type="button" on:click={onBack} class="mb-3 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 max-md:fixed max-md:left-3 max-md:top-[max(0.5rem,env(safe-area-inset-top))] max-md:z-50 max-md:mb-0 max-md:border max-md:border-gray-200 max-md:bg-white max-md:px-3 max-md:py-2 max-md:shadow-lg dark:hover:bg-gray-900 dark:max-md:border-gray-700 dark:max-md:bg-gray-900" aria-label={$_('routing_directions')}>
 			<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-			Directions
+			{$_('routing_directions')}
 		</button>
-		<section class="rounded-xl border border-gray-200 bg-white p-4 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label="Journey summary">
+		<section class="rounded-xl border border-gray-200 bg-white p-4 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label={$_('routing_journey_details')}>
 			<h2 class="mb-3 break-words text-base font-semibold">{originName} <span aria-hidden="true">→</span> {destinationName}</h2>
 			<JourneyPreviewTimeline {itinerary} summary />
 		</section>
 	</div>
 
-	<div class="flex flex-col gap-3 px-4 pb-8 pt-1" aria-label="Connections and transfers">
-		<div class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label="Journey origin">
+	<div class="flex flex-col gap-3 px-4 pb-8 pt-1" aria-label={$_('routing_journey_details')}>
+		<div class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label={$_('routing_start')}>
 			<div class="connection-row">
 				<span></span>
 				<span class="pearl-rail rail-first" aria-hidden="true"><span class="pearl"></span></span>
@@ -122,18 +124,18 @@
 			{@const departureDelay = formatRealtimeDelay(leg.ServiceDeparture ?? leg.from?.ServiceDeparture)}
 			{@const arrivalDelay = formatRealtimeDelay(leg.ServiceArrival ?? leg.to?.ServiceArrival)}
 			{#if isStreetLeg(leg.mode)}
-				<div class="rounded-xl border border-gray-400 bg-transparent px-4 py-3 text-gray-800 dark:border-gray-600 dark:text-white" aria-label="Walking connection">
+				<div class="rounded-xl border border-gray-400 bg-transparent px-4 py-3 text-gray-800 dark:border-gray-600 dark:text-white" aria-label={leg.mode.toUpperCase() === 'BIKE' ? $_('routing_cycle') : $_('routing_walk')}>
 					<div class="connection-row">
 						<span class="text-right text-sm font-semibold tabular-nums">{walkingMinutes(detail.walkingSeconds)}</span>
 						<span class="pearl-rail walk-rail" aria-hidden="true"></span>
-						<span class="min-w-0 text-left text-sm font-medium">{leg.mode.toUpperCase() === 'BIKE' ? 'Cycle' : 'Walk'}: {walkingDistance(detail.walkingMeters)}</span>
+						<span class="min-w-0 text-left text-sm font-medium">{leg.mode.toUpperCase() === 'BIKE' ? $_('routing_cycle') : $_('routing_walk')}: {walkingDistance(detail.walkingMeters, $_)}</span>
 						<span></span>
 					</div>
 				</div>
 			{:else}
 				{@const tripInfo = singleTripForLeg(leg)}
 				{@const detailLabel = routeDetailLabel(leg)}
-				<article class="rounded-xl border border-gray-200 bg-white p-4 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label={'Connection ' + (index + 1)} style={`--rail-light: ${connectionRailColor(leg.routeColor, false)}; --rail-dark: ${connectionRailColor(leg.routeColor, true)};`}>
+				<article class="rounded-xl border border-gray-200 bg-white p-4 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label={$_('routing_journey_details') + ' ' + (index + 1)} style={`--rail-light: ${connectionRailColor(leg.routeColor, false)}; --rail-dark: ${connectionRailColor(leg.routeColor, true)};`}>
 					<!-- Contiguous rows give the pearl string no gaps; left and right gutters match. -->
 					<div class="connection-row clock-anchored">
 						<div data-testid="departure-time-stack" class="flex min-w-0 flex-col items-end text-right tabular-nums">
@@ -141,7 +143,7 @@
 							{#if departureDelay}<span class="text-xs font-medium leading-4 text-amber-700 dark:text-amber-300">{departureDelay}</span>{/if}
 						</div>
 						<span class="pearl-rail rail-first" aria-hidden="true"><span class="pearl"></span></span>
-						<span class="min-w-0 text-left text-sm font-medium leading-5">{placeName(leg, 'from', index)}{#if $footpathDebugEnabled && leg.from && isValidPoint(leg.from)} <button type="button" class="ml-1 text-xs text-amber-700 underline" on:click={() => inspectStop(leg.from)}>Footpaths</button>{/if}</span>
+						<span class="min-w-0 text-left text-sm font-medium leading-5">{placeName(leg, 'from', index, $_)}{#if $footpathDebugEnabled && leg.from && isValidPoint(leg.from)} <button type="button" class="ml-1 text-xs text-amber-700 underline" on:click={() => inspectStop(leg.from)}>Footpaths</button>{/if}</span>
 						<span class="min-w-0 break-words text-right text-xs text-gray-600 dark:text-gray-300">{platform(leg, 'from')}</span>
 					</div>
 
@@ -149,7 +151,7 @@
 						<span></span>
 						<span class="pearl-rail" aria-hidden="true"></span>
 						<div class="flex min-w-0 flex-wrap items-center gap-2 py-1">
-							<span class="connection-mode-icon" class:mode-bus={segments[index].icon === 'bus'} class:mode-metro={segments[index].icon === 'metro'} class:mode-tram={segments[index].icon === 'tram'} class:mode-train={segments[index].icon === 'train'} aria-label={leg.mode}></span>
+							<span class="connection-mode-icon" class:mode-bus={segments[index].icon === 'bus'} class:mode-metro={segments[index].icon === 'metro'} class:mode-tram={segments[index].icon === 'tram'} class:mode-train={segments[index].icon === 'train'} aria-label={routingModeLabel(leg.mode, $_)}></span>
 							<JourneyRouteBadge segment={segments[index]} />
 							{#if detailLabel}<span class="min-w-0 text-xs text-gray-600 dark:text-gray-300">{detailLabel}</span>{/if}
 						</div>
@@ -158,17 +160,17 @@
 
 					<div class="connection-row">
 						<span></span><span class="pearl-rail" aria-hidden="true"></span>
-						<button type="button" on:click={() => openTripInfo(leg)} disabled={!tripInfo} title={tripInfo ? undefined : 'Trip information unavailable: missing trip identifier'} class="inline-flex w-fit items-center rounded py-2 text-sm font-medium text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline dark:text-blue-300">
-							Trip info<span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+						<button type="button" on:click={() => openTripInfo(leg)} disabled={!tripInfo} title={tripInfo ? undefined : $_('routing_trip_unavailable')} class="inline-flex w-fit items-center rounded py-2 text-sm font-medium text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline dark:text-blue-300">
+							{$_('routing_trip_info')}<span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
 						</button>
 						<span></span>
 					</div>
 					{#if stops(leg).length > 0}
 						<!-- The click target spans the entire card, not just the stop-name column. -->
-						<button type="button" class="connection-row w-full rounded text-left text-xs text-gray-600 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-gray-300 dark:hover:bg-gray-700" aria-expanded={!!expandedStops[index]} aria-label={(expandedStops[index] ? 'Hide ' : 'Show ') + stops(leg).length + ' intermediate stops'} on:click={() => toggleStops(index)}>
+						<button type="button" class="connection-row w-full rounded text-left text-xs text-gray-600 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:text-gray-300 dark:hover:bg-gray-700" aria-expanded={!!expandedStops[index]} aria-label={$_('routing_stop_count', { values: { n: stops(leg).length } })} on:click={() => toggleStops(index)}>
 							<span></span>
 							<span class="pearl-rail" aria-hidden="true"></span>
-							<span class="min-w-0 text-left">{stops(leg).length} {stops(leg).length === 1 ? 'stop' : 'stops'} · {Math.max(1, Math.round((leg.duration ?? ((Date.parse(leg.endTime ?? '') - Date.parse(leg.startTime ?? '')) / 1000)) / 60))} min</span>
+							<span class="min-w-0 text-left">{$_('routing_stop_count', { values: { n: stops(leg).length } })} · {Math.max(1, Math.round((leg.duration ?? ((Date.parse(leg.endTime ?? '') - Date.parse(leg.startTime ?? '')) / 1000)) / 60))} min</span>
 							<span class="material-symbols-outlined justify-self-end text-base transition-transform" class:rotate-180={!!expandedStops[index]} aria-hidden="true">expand_more</span>
 						</button>
 						{#if expandedStops[index]}
@@ -193,15 +195,15 @@
 							{#if arrivalDelay}<span class="text-xs font-medium leading-4 text-amber-700 dark:text-amber-300">{arrivalDelay}</span>{/if}
 						</div>
 						<span class="pearl-rail rail-last" aria-hidden="true"><span class="pearl"></span></span>
-						<span class="min-w-0 text-left text-sm font-medium leading-5">{placeName(leg, 'to', index)}{#if $footpathDebugEnabled && leg.to && isValidPoint(leg.to)} <button type="button" class="ml-1 text-xs text-amber-700 underline" on:click={() => inspectStop(leg.to)}>Footpaths</button>{/if}</span>
+						<span class="min-w-0 text-left text-sm font-medium leading-5">{placeName(leg, 'to', index, $_)}{#if $footpathDebugEnabled && leg.to && isValidPoint(leg.to)} <button type="button" class="ml-1 text-xs text-amber-700 underline" on:click={() => inspectStop(leg.to)}>Footpaths</button>{/if}</span>
 						<span class="min-w-0 break-words text-right text-xs text-gray-600 dark:text-gray-300">{platform(leg, 'to')}</span>
 					</div>
 				</article>
 			{/if}
 		{:else}
-			<p class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">No leg details are available for this journey.</p>
+			<p class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">{$_('routing_no_leg_details')}</p>
 		{/each}
-		<div class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label="Journey destination">
+		<div class="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" aria-label={$_('routing_destination')}>
 			<div class="connection-row">
 				<span></span>
 				<span class="pearl-rail rail-last" aria-hidden="true"><span class="pearl"></span></span>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { _ } from 'svelte-i18n';
+	import { routingModeLabel } from '$lib/features/directions/routingModeLabel';
 	import { journeySegmentLabel, type ItinerarySegment } from '$lib/features/directions/edelweiss';
 	import MtaBullet from '$components/mtabullet.svelte';
 	import RatpBullet from '$components/ratpbullet.svelte';
@@ -21,9 +23,9 @@
 	<span class="inline-flex min-w-0 max-w-full items-center gap-1 overflow-hidden" title={journeySegmentLabel(segment)}>
 		<span class="shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-semibold leading-none" style:background-color={segment.color} style:color={segment.textColor}>{segment.nationalRailTrainNumber}</span>
 		{#if segment.nationalRailOperatorIcon}
-			<img class={`h-3 w-auto max-w-[26px] shrink-0 object-contain ${segment.nationalRailOperatorIcon === 'GreaterWesternRailway.svg' ? 'dark:hidden' : ''}`} src={`/agencyicons/${segment.nationalRailOperatorIcon}`} alt={segment.routeName || 'Train operator'} />
+			<img class={`h-3 w-auto max-w-[26px] shrink-0 object-contain ${segment.nationalRailOperatorIcon === 'GreaterWesternRailway.svg' ? 'dark:hidden' : ''}`} src={`/agencyicons/${segment.nationalRailOperatorIcon}`} alt={segment.routeName || $_('routing_train_operator')} />
 			{#if segment.nationalRailOperatorIcon === 'GreaterWesternRailway.svg'}
-				<img class="hidden h-3 w-auto max-w-[26px] shrink-0 object-contain dark:inline-block" src="/agencyicons/GreaterWesternRailwayBrighter.svg" alt={segment.routeName || 'Train operator'} />
+				<img class="hidden h-3 w-auto max-w-[26px] shrink-0 object-contain dark:inline-block" src="/agencyicons/GreaterWesternRailwayBrighter.svg" alt={segment.routeName || $_('routing_train_operator')} />
 			{/if}
 		{:else if segment.routeName && segment.routeName !== segment.nationalRailTrainNumber}
 			<span use:fadeWhenClipped class="compact-fade min-w-0 text-xs font-medium">{segment.routeName}</span>
@@ -43,7 +45,7 @@
 		{#if segment.badgeKind === 'sbb' && segment.routeName}
 			<SbbLogo text={segment.routeName} chateau="schweiz" />
 		{:else}
-			{segment.routeName || segment.mode}
+			{segment.routeName || routingModeLabel(segment.mode, $_)}
 		{/if}
 	</span>
 {/if}

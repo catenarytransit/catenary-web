@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
+import { addMessages, init } from 'svelte-i18n';
+import en from '../locales/en.json';
+
+addMessages('en', en);
+init({ fallbackLocale: 'en', initialLocale: 'en' });
 import { readFileSync } from 'node:fs';
 import JourneyRouteBadge from './JourneyRouteBadge.svelte';
 import { itinerarySegments } from '$lib/features/directions/edelweiss';
