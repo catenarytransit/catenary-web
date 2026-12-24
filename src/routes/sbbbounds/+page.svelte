@@ -1,9 +1,10 @@
 <script lang="ts">
 	import * as maplibregl from 'maplibre-gl';
 	import { onMount } from 'svelte';
+	import { BUS_SHAPES_MIN_ZOOM } from '$lib/features/map/sources/sourceRegistry';
 
 	let centerinit: [number, number] = [6, 48];
-	let zoominit = 6;
+	let zoominit = BUS_SHAPES_MIN_ZOOM;
 
 	onMount(() => {
 		const urlParams = new URLSearchParams(window.location.search);
@@ -25,7 +26,8 @@
 		map.on('load', () => {
 			map.addSource('busshapes', {
 				type: 'vector',
-				url: 'https://birch4.catenarymaps.org/shapes_bus'
+				url: 'https://birch4.catenarymaps.org/shapes_bus',
+				minzoom: BUS_SHAPES_MIN_ZOOM
 			});
 
 			map.addLayer({
@@ -46,7 +48,7 @@
 					//'line-opacity': ['interpolate', ['linear'], ['zoom'], 6.5, 0.5, 7.2, 0.5, 10, 0.5, 10, 0.5],
 					// 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.2, 10, 0.4]
 				},
-				minzoom: 5
+				minzoom: BUS_SHAPES_MIN_ZOOM
 			});
 
 			map.addSource('swiss_bounds', {
