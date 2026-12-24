@@ -1,10 +1,16 @@
 import type maplibregl from 'maplibre-gl';
 
+export const BUS_SHAPES_MIN_ZOOM = 8;
+
 const VECTOR_SOURCES = [
 	{ id: 'intercityrailshapes', url: 'https://birch.catenarymaps.org/shapes_intercity_rail_v2' },
 	{ id: 'localcityrailshapes', url: 'https://birch.catenarymaps.org/shapes_local_rail_v2' },
 	{ id: 'othershapes', url: 'https://birch3.catenarymaps.org/shapes_ferry' },
-	{ id: 'busshapes', url: 'https://birch4.catenarymaps.org/shapes_bus' },
+	{
+		id: 'busshapes',
+		url: 'https://birch4.catenarymaps.org/shapes_bus',
+		minzoom: BUS_SHAPES_MIN_ZOOM
+	},
 	{ id: 'busstops', url: 'https://birch6.catenarymaps.org/busstops' },
 	{ id: 'coachshapes', url: 'https://birch4.catenarymaps.org/shapes_coach' },
 	{ id: 'coachstops', url: 'https://birch6.catenarymaps.org/coachstops' },
@@ -47,9 +53,9 @@ export function addApplicationSources(
 	addGeoJsonSource(map, 'cypress_results', emptyFeatureCollection);
 	addGeoJsonSource(map, 'chateaus', chateauData ?? emptyFeatureCollection);
 
-	for (const { id, url } of VECTOR_SOURCES) {
+	for (const { id, ...source } of VECTOR_SOURCES) {
 		if (!map.getSource(id)) {
-			map.addSource(id, { type: 'vector', url });
+			map.addSource(id, { type: 'vector', ...source });
 		}
 	}
 
